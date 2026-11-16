@@ -7,6 +7,7 @@ import { PlayerTwoMarks } from './PlayerTwoMarks';
 import { BrowserSurface } from './BrowserSurface';
 import { SettingsSurface } from './SettingsSurface';
 import { InterceptorSurface } from './InterceptorSurface';
+import { AgentSurface } from './AgentSurface';
 
 // The stage is the centre of the console: the cosmos / page graph or the browser surface.
 // A view switch is a dive along the camera's axis. The outgoing view rushes past the camera
@@ -43,6 +44,7 @@ export function Stage() {
   const shown = useStore((s) => s.stageView);
   const settingsOpen = useStore((s) => s.settingsOpen);
   const interceptorOpen = useStore((s) => s.interceptorOpen);
+  const agentPanelOpen = useStore((s) => s.agentPanelOpen);
 
   useEffect(() => {
     if (!transition) return;
@@ -90,6 +92,7 @@ export function Stage() {
       {shown === 'browser' && <BrowserSurface />}
       {settingsOpen && <SettingsSurface />}
       {interceptorOpen && <InterceptorSurface />}
+      {agentPanelOpen && <AgentSurface />}
     </div>
   );
 }

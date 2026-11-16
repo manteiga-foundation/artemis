@@ -2635,3 +2635,211 @@ html:has(.debug) #root {
     padding: 0 6px;
   }
 }
+
+/* Her conversation panel (P): Artemis's own agent. A column over the right of the stage, in her
+   red; dense glass like the Interceptor's, since she is read line by line over the live page. */
+.stage .agent-surface {
+  position: absolute;
+  top: 58px;
+  right: 14px;
+  bottom: 340px;
+  width: min(420px, 34vw);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px 14px;
+  color: var(--frost);
+  --arwes-frames-bg-color: color-mix(in srgb, var(--deep) 96%, transparent);
+  --arwes-frames-line-color: var(--player);
+  --arwes-frames-deco-color: color-mix(in srgb, var(--player) 70%, var(--white));
+  --arwes-frames-line-filter: drop-shadow(0 0 3px color-mix(in srgb, var(--player) 60%, transparent));
+}
+
+.agent-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--player) 30%, transparent);
+}
+
+.agent-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--white);
+}
+
+.agent-link {
+  margin-left: auto;
+  font: 600 10px var(--font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--frost) 60%, transparent);
+}
+
+.agent-link.is-on {
+  color: var(--player);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--player) 55%, transparent);
+}
+
+.agent-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.agent-log p {
+  margin: 0;
+}
+
+.agent-hello,
+.agent-offline {
+  color: color-mix(in srgb, var(--frost) 75%, transparent);
+}
+
+.agent-offline p:first-child {
+  color: var(--white);
+  font-weight: 600;
+}
+
+.agent-setup {
+  margin-top: 6px !important;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  word-break: break-word;
+}
+
+.agent-turn.is-operator {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--azure) 40%, transparent);
+  background: color-mix(in srgb, var(--azure) 10%, transparent);
+  color: var(--white);
+  white-space: pre-wrap;
+}
+
+.agent-turn.is-hers {
+  padding-left: 10px;
+  border-left: 2px solid var(--player);
+}
+
+.agent-words {
+  white-space: pre-wrap;
+  color: var(--white);
+}
+
+.agent-turn.is-pending .agent-words::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 12px;
+  margin-left: 3px;
+  vertical-align: -1px;
+  background: var(--player);
+  animation: agent-caret 0.9s steps(2) infinite;
+}
+
+@keyframes agent-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.agent-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  font: 600 10.5px var(--mono);
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--player) 80%, var(--white));
+  border: 1px solid color-mix(in srgb, var(--player) 45%, transparent);
+}
+
+.agent-tool::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--player);
+}
+
+.agent-tool.is-running::before {
+  animation: agent-caret 0.6s steps(2) infinite;
+}
+
+.agent-tool.is-done {
+  opacity: 0.7;
+}
+
+.agent-error {
+  color: var(--player);
+}
+
+.agent-ask {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.agent-ask textarea {
+  flex: 1 1 auto;
+  resize: none;
+  padding: 7px 10px;
+  font: 13px var(--font);
+  color: var(--white);
+  background: color-mix(in srgb, var(--deep) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--player) 40%, transparent);
+  outline: none;
+}
+
+.agent-ask textarea:focus {
+  border-color: var(--player);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--player) 35%, transparent);
+}
+
+.agent-ask textarea:disabled {
+  opacity: 0.5;
+}
+
+.agent-send {
+  padding: 0 14px;
+  font: 600 11px var(--font);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--white);
+  background: color-mix(in srgb, var(--player) 22%, transparent);
+  border: 1px solid var(--player);
+  cursor: pointer;
+}
+
+.agent-send:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (max-width: 1300px) {
+  .stage .agent-surface {
+    width: min(380px, 40vw);
+  }
+}

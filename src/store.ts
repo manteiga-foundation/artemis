@@ -4,6 +4,7 @@ import type { MachineStats, PerfStats } from './metrics';
 import { browserStorage, loadSettings, startsMuted, type Settings } from './settings';
 import type { PageLoad } from './page-load';
 import type { Traffic } from './interceptor';
+import type { AgentTurn } from './agent-chat';
 
 export type { ViewId } from './views';
 
@@ -105,6 +106,12 @@ export interface UIState {
    * one line, `findings` what she marked; the trail and the findings outlive her standing down.
    */
   agent: AgentState;
+  /** Her conversation panel is open over the stage (P): Artemis's own agent, Hermes Agent. */
+  agentPanelOpen: boolean;
+  /** Whether her gateway answers (null until asked), and how to set her up when it does not. */
+  agentLink: { connected: boolean | null; setup?: string };
+  /** The conversation with her, oldest first. */
+  agentTurns: AgentTurn[];
 }
 
 export interface AgentFinding {
@@ -170,7 +177,10 @@ let state: UIState = {
   settingsQuery: '',
   autopilot: 0,
   autopilotProgress: null,
-  agent: { on: false, at: null, trail: [], note: '', findings: [] }
+  agent: { on: false, at: null, trail: [], note: '', findings: [] },
+  agentPanelOpen: false,
+  agentLink: { connected: null },
+  agentTurns: []
 };
 
 const listeners = new Set<() => void>();

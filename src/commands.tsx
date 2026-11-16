@@ -21,6 +21,7 @@ import {
 import { FaLayerGroup } from 'react-icons/fa6';
 import { controller, type CommandResult } from './graph/controller';
 import { getState, setState, type UIState } from './store';
+import { closeAgentPanel, openAgentPanel } from './agent-session';
 import { VIEW_BY_ID, nextView, viewDepth, type ViewId } from './views';
 import {
   applySettings,
@@ -140,14 +141,26 @@ const interceptor: CommandDef = {
   isActive: (s) => s.interceptorOpen
 };
 
-// Player Two (P): Artemis reads the cosmos beside the operator, in red.
+// Player Two (P): Artemis herself. P opens her conversation panel (her own agent, Hermes Agent,
+// through the console's server) and she reads the cosmos beside the operator, in red; P again
+// closes the panel and stands her down.
 const artemis: CommandDef = {
   key: 'P',
   name: 'Artemis',
-  hint: 'Let Artemis play: she reads the cosmos node by node, in red, and marks what she finds.',
+  hint: 'Talk to Artemis, your agent: ask her about the application while she reads the cosmos in red. P again stands her down.',
   Icon: GiBowman,
-  run: () => controller.agent(),
-  isActive: (s) => s.agent.on
+  run: () => {
+    const s = getState();
+    if (s.agentPanelOpen) {
+      if (s.agent.on) controller.agent();
+      closeAgentPanel();
+    } else {
+      if (!s.agent.on) controller.agent();
+      openAgentPanel();
+    }
+    return { ok: true, message: getState().status };
+  },
+  isActive: (s) => s.agentPanelOpen || s.agent.on
 };
 
 const regenerate: CommandDef = {

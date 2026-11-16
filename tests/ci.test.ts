@@ -25,7 +25,7 @@ describe('the tests the CI job runs', () => {
     expect(unit.length + local.length).toBe(all.length);
     expect(unit).toContain('session-store.test.ts');
     expect(unit).toContain('ci.test.ts');
-    expect(local).toEqual(['artemis-cli.test.ts', 'autopilot-flight.test.ts', 'debug-page.test.ts', 'integration.test.ts', 'owned-browser.test.ts', 'recorder.test.ts', 'shell.test.ts']);
+    expect(local).toEqual(['agent-panel.test.ts', 'artemis-cli.test.ts', 'autopilot-flight.test.ts', 'debug-page.test.ts', 'integration.test.ts', 'owned-browser.test.ts', 'recorder.test.ts', 'shell.test.ts']);
   });
 
   test('the workflow runs check, build and the unit tests on Linux with the pinned Bun', async () => {
