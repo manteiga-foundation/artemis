@@ -10,5 +10,5 @@
     "isolatedModules": true,
     "types": ["bun"]
   },
-  "include": ["../server", "../scripts"]
+  "include": ["../server", "../scripts", "../vite.config.ts"]
 }

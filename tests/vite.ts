@@ -18,7 +18,9 @@ export async function startVite(): Promise<ViteServer> {
   const root = join(import.meta.dir, '..');
   // ARTEMIS_TEST_VITE_LOG=<file> keeps the server's output, to see why one stopped answering.
   const log = process.env.ARTEMIS_TEST_VITE_LOG ? Bun.file(`${process.env.ARTEMIS_TEST_VITE_LOG}.${port}`) : 'ignore';
-  const proc = Bun.spawn(consoleServerCommand(process.execPath, port, root), { cwd: root, stdout: log, stderr: log });
+  // Her route must never find an agent of the machine's own (~/.artemis): a root with none.
+  const env = { ...process.env, ARTEMIS_AGENT_ROOT: join(root, 'tests', 'fixtures', 'no-agent') };
+  const proc = Bun.spawn(consoleServerCommand(process.execPath, port, root), { cwd: root, env, stdout: log, stderr: log });
   let ready = false;
   for (let i = 0; i < 150; i++) {
     if (await fetch(`http://127.0.0.1:${port}`).then((r) => r.ok).catch(() => false)) {

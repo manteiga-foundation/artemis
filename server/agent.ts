@@ -1,0 +1,201 @@
+// Her: Artemis's own agent, Hermes Agent (Nous Research, MIT) under her name, installed by
+// install.sh into ARTEMIS_HOME/agent with her home in ARTEMIS_HOME/agent-home. The launcher
+// (scripts/artemis.ts) starts her gateway with that home, the API server on a free loopback port
+// and a key of hers, and stops it when Artemis closes. The console never holds the key: it talks to
+// her through server/agent-route.ts. A Hermes the user runs themselves (~/.hermes, its gateway on
+// 8642, the `hermes` command) is never used, read or shadowed.
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, relative, isAbsolute } from 'node:path';
+import { randomBytes } from 'node:crypto';
+
+/** The port a user's own Hermes gateway listens on by default: never hers. */
+export const HERMES_DEFAULT_PORT = 8642;
+/** The model name her API server answers to. */
+export const AGENT_MODEL = 'artemis';
+
+export interface AgentPaths {
+  /** Her Hermes Agent checkout. */
+  dir: string;
+  /** Her HERMES_HOME: configuration, memory, skills, conversations. */
+  home: string;
+  /** Her own `hermes` launcher, inside the checkout (never one on the PATH). */
+  hermes: string;
+  /** Her secrets: provider keys and her API server key. */
+  env: string;
+  /** Where the launcher says which gateway is hers while Artemis runs. */
+  runtime: string;
+  /** Her gateway's output. */
+  log: string;
+}
+
+export const agentPaths = (artemisHome: string): AgentPaths => {
+  const dir = join(artemisHome, 'agent');
+  const home = join(artemisHome, 'agent-home');
+  return {
+    dir,
+    home,
+    hermes: join(dir, '.hermes', 'bin', process.platform === 'win32' ? 'hermes.cmd' : 'hermes'),
+    env: join(home, '.env'),
+    runtime: join(home, 'artemis-runtime.json'),
+    log: join(home, 'logs', 'artemis-gateway.log')
+  };
+};
+
+/** Where her folders are: ARTEMIS_AGENT_ROOT, else the installed home (ARTEMIS_HOME), else ~/.artemis. */
+export const defaultArtemisHome = (env: Record<string, string | undefined> = process.env): string =>
+  env.ARTEMIS_AGENT_ROOT || env.ARTEMIS_HOME || join(homedir(), '.artemis');
+
+/** The same for the launcher, which leaves her out with ARTEMIS_AGENT=no. */
+export const agentRootFor = (env: Record<string, string | undefined>): string | null => (env.ARTEMIS_AGENT === 'no' ? null : defaultArtemisHome(env));
+
+export type AgentState = 'not-installed' | 'installed';
+
+export const agentState = (p: AgentPaths, exists: (path: string) => boolean = existsSync): AgentState =>
+  exists(p.hermes) ? 'installed' : 'not-installed';
+
+const KEY_LINE = /^API_SERVER_KEY=(.*)$/m;
+
+/** Her key, made once and kept in her .env; a missing or weak one (under 32 characters) is replaced. */
+export function ensureKey(text: string, generate: () => string = () => randomBytes(32).toString('hex')): { text: string; key: string; changed: boolean } {
+  const found = KEY_LINE.exec(text)?.[1]?.trim().replace(/^["']|["']$/g, '');
+  if (found && found.length >= 32 && /^[A-Za-z0-9_-]+$/.test(found)) return { text, key: found, changed: false };
+  const key = generate();
+  const rest = text.replace(/^API_SERVER_KEY=.*(\r?\n|$)/gm, '');
+  const sep = rest && !rest.endsWith('\n') ? '\n' : '';
+  return { text: `${rest}${sep}API_SERVER_KEY=${key}\n`, key, changed: true };
+}
+
+export const gatewayCommand = (p: AgentPaths): string[] => [p.hermes, 'gateway', 'run', '--external-supervisor'];
+
+const inside = (child: string, parent: string) => {
+  const r = relative(parent, child);
+  return r === '' || (!r.startsWith('..') && !isAbsolute(r));
+};
+
+/** Her gateway's environment: the caller's, minus anything of another Hermes, plus hers. */
+export function gatewayEnv(base: Record<string, string | undefined>, o: { paths: AgentPaths; port: number; key: string }): Record<string, string> {
+  if (o.port === HERMES_DEFAULT_PORT) throw new Error(`her gateway never takes ${HERMES_DEFAULT_PORT}, the user's own Hermes port`);
+  const userHermes = join(base.HOME || homedir(), '.hermes');
+  if (inside(o.paths.home, userHermes)) throw new Error(`her home must not be inside the user's own Hermes (${userHermes})`);
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(base)) {
+    if (v === undefined || k.startsWith('HERMES_') || k.startsWith('API_SERVER_')) continue;
+    env[k] = v;
+  }
+  return {
+    ...env,
+    HERMES_HOME: o.paths.home,
+    API_SERVER_ENABLED: 'true',
+    API_SERVER_HOST: '127.0.0.1',
+    API_SERVER_PORT: String(o.port),
+    API_SERVER_KEY: o.key,
+    API_SERVER_MODEL_NAME: AGENT_MODEL
+  };
+}
+
+/** A port nothing listens on, on loopback; never the user's Hermes port. `offer` is a seam for tests. */
+export async function freeLoopbackPort(offer: () => number = () => 0): Promise<number> {
+  for (let i = 0; i < 20; i++) {
+    const wanted = offer();
+    if (wanted === HERMES_DEFAULT_PORT) continue;
+    try {
+      const s = Bun.serve({ hostname: '127.0.0.1', port: wanted, fetch: () => new Response('') });
+      const port = s.port!;
+      s.stop(true);
+      if (port !== HERMES_DEFAULT_PORT) return port;
+    } catch {
+      /* taken: try another */
+    }
+  }
+  throw new Error('no free loopback port for her gateway');
+}
+
+/** Her tools (server/agent-mcp.ts) as `hermes config set` pairs: the artemis MCP server, run by this Bun. */
+export const mcpRegistration = (o: { bun: string; script: string; runtime: string }): [string, string][] => [
+  ['mcp_servers.artemis.command', o.bun],
+  ['mcp_servers.artemis.args', JSON.stringify(['run', o.script])],
+  ['mcp_servers.artemis.env.ARTEMIS_RUNTIME', o.runtime]
+];
+
+export interface RunningAgent {
+  url: string;
+  key: string;
+  port: number;
+  /** Resolves when her gateway answers /health (false after the deadline). */
+  ready: Promise<boolean>;
+  /** Tell her gateway which session database is current (her tools read it). */
+  session(database: string): void;
+  stop(): Promise<void>;
+  /** Synchronous last resort on process exit. */
+  kill(): void;
+}
+
+/**
+ * Starts her gateway when she is installed; null when she is not. Writes her key into her .env
+ * (once), registers her tools in her config when they point elsewhere, and names her gateway in
+ * her runtime file so a console server started earlier finds her.
+ */
+export async function startAgent(o: { artemisHome: string; mcpScript: string; bun?: string; env?: Record<string, string | undefined> }): Promise<RunningAgent | null> {
+  const p = agentPaths(o.artemisHome);
+  if (agentState(p) !== 'installed') return null;
+  const base = o.env ?? process.env;
+  mkdirSync(dirname(p.log), { recursive: true });
+  const envText = existsSync(p.env) ? readFileSync(p.env, 'utf8') : '';
+  const { text, key, changed } = ensureKey(envText);
+  if (changed) {
+    writeFileSync(p.env, text);
+    chmodSync(p.env, 0o600);
+  }
+  const herEnv = (port: number) => gatewayEnv(base, { paths: p, port, key });
+  // Her tools: registered with her own CLI (never by hand), only when they point elsewhere.
+  const config = existsSync(join(p.home, 'config.yaml')) ? readFileSync(join(p.home, 'config.yaml'), 'utf8') : '';
+  const wanted = mcpRegistration({ bun: o.bun ?? process.execPath, script: o.mcpScript, runtime: p.runtime });
+  if (!wanted.every(([, v]) => config.includes(v.startsWith('[') ? o.mcpScript : v))) {
+    for (const [k, v] of wanted) Bun.spawnSync([p.hermes, 'config', 'set', k, v], { env: herEnv(0), stdout: 'ignore', stderr: 'ignore' });
+  }
+  const port = await freeLoopbackPort();
+  const url = `http://127.0.0.1:${port}`;
+  const log = Bun.file(p.log);
+  const proc = Bun.spawn(gatewayCommand(p), { env: herEnv(port), stdout: log, stderr: log, stdin: 'ignore' });
+  const state = { url, pid: proc.pid, database: '' };
+  const writeRuntime = () => writeFileSync(p.runtime, JSON.stringify(state));
+  writeRuntime();
+  const ready = (async () => {
+    for (let i = 0; i < 600; i++) {
+      if (proc.exitCode !== null) return false;
+      if (await fetch(`${url}/health`, { signal: AbortSignal.timeout(1000) }).then((r) => r.ok).catch(() => false)) return true;
+      await Bun.sleep(100);
+    }
+    return false;
+  })();
+  const forget = () => {
+    try {
+      const now = JSON.parse(readFileSync(p.runtime, 'utf8')) as { pid?: number };
+      if (now.pid === proc.pid) rmSync(p.runtime, { force: true });
+    } catch {
+      /* gone already */
+    }
+  };
+  return {
+    url,
+    key,
+    port,
+    ready,
+    session(database: string) {
+      state.database = database;
+      writeRuntime();
+    },
+    async stop() {
+      forget();
+      if (proc.exitCode !== null) return;
+      proc.kill('SIGTERM');
+      const done = await Promise.race([proc.exited.then(() => true), Bun.sleep(8000).then(() => false)]);
+      if (!done) proc.kill('SIGKILL');
+    },
+    kill() {
+      forget();
+      if (proc.exitCode === null) proc.kill('SIGKILL');
+    }
+  };
+}

@@ -78,7 +78,8 @@ test.skipIf(process.platform === 'win32')('one Ctrl+C in the terminal saves the 
       ARTEMIS_PORT: new URL(vite.url).port,
       ARTEMIS_SHELL_HIDDEN: '1',
       ARTEMIS_PROFILE_DIR: join(dir, 'profile'),
-      ARTEMIS_SESSIONS_DIR: sessions
+      ARTEMIS_SESSIONS_DIR: sessions,
+      ARTEMIS_AGENT: 'no'
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -136,7 +137,7 @@ test.skipIf(process.platform !== 'win32')('Windows: one Ctrl+C in the console sa
   // The inner command whole in quotes, so the redirection is the inner console's, not `start`'s.
   const proc = spawn('cmd', ['/c', 'start', '"artemis"', '/min', 'cmd', '/c', `"bun run artemis http://localhost:${site.port}/ > ${log} 2>&1"`], {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
-    env: { ...process.env, ARTEMIS_PORT: new URL(vite.url).port, ARTEMIS_SHELL_HIDDEN: '1', ARTEMIS_PROFILE_DIR: profile, ARTEMIS_SESSIONS_DIR: sessions },
+    env: { ...process.env, ARTEMIS_PORT: new URL(vite.url).port, ARTEMIS_SHELL_HIDDEN: '1', ARTEMIS_PROFILE_DIR: profile, ARTEMIS_SESSIONS_DIR: sessions, ARTEMIS_AGENT: 'no' },
     stdio: 'ignore',
     windowsVerbatimArguments: true
   });
@@ -179,7 +180,7 @@ test('killed outright mid-session (kill -9), nothing browsed is lost: the sessio
   const proc = spawn('bun', ['run', 'artemis', `http://localhost:${walker.port}/`], {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
     detached: true,
-    env: { ...process.env, ARTEMIS_PORT: new URL(vite.url).port, ARTEMIS_SHELL_HIDDEN: '1', ARTEMIS_PROFILE_DIR: profile, ARTEMIS_SESSIONS_DIR: sessions },
+    env: { ...process.env, ARTEMIS_PORT: new URL(vite.url).port, ARTEMIS_SHELL_HIDDEN: '1', ARTEMIS_PROFILE_DIR: profile, ARTEMIS_SESSIONS_DIR: sessions, ARTEMIS_AGENT: 'no' },
     stdio: ['ignore', 'ignore', 'ignore']
   });
   // Playwright starts Electron in its own process group: kill it by the test's own profile path.
@@ -249,7 +250,7 @@ test('`--autopilot max` flies the site once it has loaded, and the terminal says
   const proc = spawn('bun', ['run', 'artemis', `http://localhost:${flyer.port}/`, '--autopilot', 'max'], {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
     detached: true,
-    env: { ...process.env, ARTEMIS_PORT: new URL(vite.url).port, ARTEMIS_SHELL_HIDDEN: '1', ARTEMIS_PROFILE_DIR: profile, ARTEMIS_SESSIONS_DIR: sessions },
+    env: { ...process.env, ARTEMIS_PORT: new URL(vite.url).port, ARTEMIS_SHELL_HIDDEN: '1', ARTEMIS_PROFILE_DIR: profile, ARTEMIS_SESSIONS_DIR: sessions, ARTEMIS_AGENT: 'no' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   let out = '';

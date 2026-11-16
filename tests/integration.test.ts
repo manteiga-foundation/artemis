@@ -15,6 +15,8 @@ beforeAll(async () => {
   // wrapper's kill left the server running).
   vite = Bun.spawn(consoleServerCommand(process.execPath, port, join(import.meta.dir, '..')), {
     cwd: join(import.meta.dir, '..'),
+    // Her route must never find an agent of the machine's own (~/.artemis): a root with none.
+    env: { ...process.env, ARTEMIS_AGENT_ROOT: join(import.meta.dir, 'fixtures', 'no-agent') },
     stdout: 'ignore',
     stderr: 'ignore'
   });

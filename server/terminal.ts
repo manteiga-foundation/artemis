@@ -101,10 +101,12 @@ export function welcome(info: WelcomeInfo, o: { mode: ColorMode; columns: number
   ].join('\n');
 }
 
-export type NoticeKind = 'artemis' | 'session' | 'har' | 'autopilot' | 'site' | 'recovered' | 'closing' | 'saved' | 'warn' | 'error';
+export type NoticeKind = 'artemis' | 'agent' | 'session' | 'har' | 'autopilot' | 'site' | 'recovered' | 'closing' | 'saved' | 'warn' | 'error';
 
 const KIND: Record<NoticeKind, { tag: string; color: string }> = {
   artemis: { tag: 'ARTEMIS', color: C.paleBlue },
+  // Her: Artemis's own agent, in her red.
+  agent: { tag: 'AGENT', color: C.red },
   session: { tag: 'SESSION', color: C.gold },
   har: { tag: 'HAR', color: C.gold },
   autopilot: { tag: 'AUTOPILOT', color: C.viridian },

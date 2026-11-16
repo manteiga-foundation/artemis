@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { launchShell } from '../server/shell';
+import { agentPaths, agentRootFor, startAgent } from '../server/agent';
 import { sandboxNotice, softwareGlNotice } from '../server/platform';
 import { autopilotNotices, certificateNotice, consoleServerCommand, helpText, LEVELS, parseArtemisArgs, settleSpeeds, usage, type Level } from '../server/cli';
 import { colorMode, notice, welcome, type NoticeKind } from '../server/terminal';
@@ -50,6 +51,28 @@ const say = (kind: NoticeKind, text: string) => console.log(notice(kind, text, {
 console.log(welcome({ version, consoleUrl: appUrl, website: args.website, autopilot: args.autopilot, profile, sessions: sessionsDir }, { mode, columns: process.stdout.columns ?? 100 }));
 
 const up = () => fetch(appUrl).then((r) => r.ok).catch(() => false);
+
+// Her: Artemis's own agent (Hermes Agent by Nous Research, installed by install.sh into
+// ~/.artemis/agent). Her gateway starts from her own home on a free loopback port with her own key,
+// before the console's server so it knows where she is; the key stays on this side. Without her
+// (not installed, or ARTEMIS_AGENT=no) Artemis runs as before and P says she is not connected.
+const agentRoot = agentRootFor(process.env);
+const agent = agentRoot
+  ? await startAgent({ artemisHome: agentRoot, mcpScript: fileURLToPath(new URL('../server/agent-mcp.ts', import.meta.url)) }).catch((e: Error) => {
+      say('warn', `Artemis's agent did not start: ${e.message}`);
+      return null;
+    })
+  : null;
+if (agent) {
+  process.env.ARTEMIS_AGENT_URL = agent.url;
+  process.env.ARTEMIS_AGENT_KEY = agent.key;
+  process.on('exit', () => agent.kill());
+  void agent.ready.then((ok) =>
+    ok
+      ? say('agent', `Artemis's agent (built on Hermes Agent by Nous Research) is ready: P in the console`)
+      : say('warn', `Artemis's agent did not answer: see ${agentPaths(agentRoot!).log}`)
+  );
+}
 
 let vite: ReturnType<typeof Bun.spawn> | null = null;
 if (!(await up())) {
@@ -92,6 +115,7 @@ shell.recorder?.onEvent((e) => {
   say('session', `${label('Recording')}${e.target}`);
   const database = shell.recorder?.path();
   const har = shell.recorder?.harPath();
+  if (database) agent?.session(database);
   if (database) say('session', `${label('Database')}${database}`);
   if (har) say('har', `${label('Live HAR')}${har}`);
 });
@@ -125,6 +149,7 @@ const finish = async () => {
     ] as const)
       if (file) say('saved', `${label(name)}${file}`);
   } else say('artemis', 'Browser closed; no website was opened, nothing saved');
+  await agent?.stop();
   vite?.kill();
   process.exit(0);
 };
