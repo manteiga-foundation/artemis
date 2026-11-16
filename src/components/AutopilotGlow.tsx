@@ -8,7 +8,7 @@ import { useStore } from '../store';
  */
 export function AutopilotGlow() {
   const speed = useStore((s) => s.autopilot);
-  // Player Two breathes the same edge in her red while she reads; with the autopilot flying as
+  // Player Two breathes the same edge in her purple while she reads; with the autopilot flying as
   // well the ring wears a third colour, the two mixed, so neither is mistaken for the other.
   const player = useStore((s) => s.agent.on);
   const who = player && speed ? ' is-both' : player ? ' is-player' : '';

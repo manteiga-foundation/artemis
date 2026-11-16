@@ -4,10 +4,14 @@ import { useStore } from '../store';
 import { askAgent } from '../agent-session';
 import { useIlluminator } from '../hooks';
 import { useSfx } from '../sfx';
+import { GiBowArrow } from 'react-icons/gi';
+
+/** Her mark at the head of each reply (Hermes puts its caduceus there): the bow and arrow of A. */
+const AgentGlyph = GiBowArrow;
 
 /**
  * Her conversation panel (P): Artemis's own agent, Hermes Agent under her name, beside the
- * operator. A column over the right of the stage in her red, from the address strip down to the
+ * operator. A column over the right of the stage in her purple, from the address strip down to the
  * bottom panels: what she says, streamed, with what she is doing (her tools) as she does it, and
  * the field to ask her. Without her it says she is not connected and how to set her up.
  */
@@ -82,6 +86,11 @@ export function AgentSurface() {
               </p>
             ) : (
               <div key={i} className={`agent-turn is-hers${t.pending ? ' is-pending' : ''}`}>
+                {/* As Hermes heads its replies (a rule, its mark and name, the words, a rule), in her colour. */}
+                <p className="agent-says">
+                  <AgentGlyph className="agent-glyph" aria-hidden />
+                  <span className="agent-name">Artemis</span>
+                </p>
                 {t.tools.length > 0 && (
                   <ul className="agent-tools">
                     {t.tools.map((tool) => (
@@ -91,7 +100,7 @@ export function AgentSurface() {
                     ))}
                   </ul>
                 )}
-                {t.text && <p className="agent-words">{t.text}</p>}
+                {t.text.trim() && <p className="agent-words">{t.text.trim()}</p>}
                 {t.error && <p className="agent-error">{t.error}</p>}
               </div>
             )

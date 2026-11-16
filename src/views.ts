@@ -82,8 +82,8 @@ export const PALETTES: Record<ViewId, Palette> = {
     frost: '#d6e0fc',
     white: '#eef3ff',
     alert: '#e0b85c',
-    // Player Two: a vermilion that reads on the night blue and never confuses with the gold.
-    player: '#ff5a4a'
+    // Player Two: the purple of the launcher's ARTEMIS tag (#9fb6ff), the maintainer's pick of six.
+    player: '#9fb6ff'
   },
   // Viridian (OKLCH hue 165). Gold accent stays, 8.9:1 on panels.
   browser: {
@@ -99,7 +99,7 @@ export const PALETTES: Record<ViewId, Palette> = {
     frost: '#cce9db',
     white: '#eaf7f0',
     alert: '#e0b85c',
-    player: '#ff5a4a'
+    player: '#9fb6ff'
   },
   // Orpiment amber (OKLCH hue 80). Pale blue accent, 8.9:1 on panels; gold would vanish here.
   page: {
@@ -115,8 +115,8 @@ export const PALETTES: Record<ViewId, Palette> = {
     frost: '#efdec4',
     white: '#f9f2e7',
     alert: '#9fb6ff',
-    // On amber a cooler red keeps her apart from the base.
-    player: '#ff4d6d'
+    // Her purple, as in every view (it is also this view's accent; the Page view is hidden).
+    player: '#9fb6ff'
   }
 };
 

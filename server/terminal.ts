@@ -105,8 +105,8 @@ export type NoticeKind = 'artemis' | 'agent' | 'session' | 'har' | 'autopilot' |
 
 const KIND: Record<NoticeKind, { tag: string; color: string }> = {
   artemis: { tag: 'ARTEMIS', color: C.paleBlue },
-  // Her: Artemis's own agent, in her red.
-  agent: { tag: 'AGENT', color: C.red },
+  // Her: Artemis's own agent, in her purple (the ARTEMIS tag's).
+  agent: { tag: 'AGENT', color: C.paleBlue },
   session: { tag: 'SESSION', color: C.gold },
   har: { tag: 'HAR', color: C.gold },
   autopilot: { tag: 'AUTOPILOT', color: C.viridian },

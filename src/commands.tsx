@@ -142,12 +142,12 @@ const interceptor: CommandDef = {
 };
 
 // Player Two (P): Artemis herself. P opens her conversation panel (her own agent, Hermes Agent,
-// through the console's server) and she reads the cosmos beside the operator, in red; P again
+// through the console's server) and she reads the cosmos beside the operator, in purple; P again
 // closes the panel and stands her down.
 const artemis: CommandDef = {
   key: 'P',
   name: 'Artemis',
-  hint: 'Talk to Artemis, your agent: ask her about the application while she reads the cosmos in red. P again stands her down.',
+  hint: 'Talk to Artemis, your agent: ask her about the application while she reads the cosmos in purple. P again stands her down.',
   Icon: GiBowman,
   run: () => {
     const s = getState();

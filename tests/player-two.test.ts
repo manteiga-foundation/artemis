@@ -6,6 +6,7 @@ import { attach, controller, installFakeWindow, restoreWindow } from './harness'
 import { commandByKey } from '../src/commands';
 import { PALETTES, paletteCss, VIEWS } from '../src/views';
 import { rgba } from '../src/theme';
+import { notice } from '../server/terminal';
 
 const initialState = getState();
 
@@ -29,7 +30,14 @@ const colorAt = (colors: Float32Array, i: number) => Array.from(colors.slice(i *
 /** Float32 on the GPU side: compare to the hex within a step of the 8-bit channel. */
 const near = (a: number[], b: ArrayLike<number>) => a.every((v, k) => Math.abs(v - b[k]) < 1 / 255);
 
-describe('red is hers', () => {
+describe('purple is hers', () => {
+  test('her colour is the purple of the launcher’s ARTEMIS tag (#9fb6ff), in every view and on her AGENT notices', () => {
+    for (const v of VIEWS) expect(PALETTES[v.id].player).toBe('#9fb6ff');
+    const tagColor = (kind: 'artemis' | 'agent') => /38;2;(\d+;\d+;\d+)m◆/.exec(notice(kind, 'x', { mode: 'truecolor' }))?.[1];
+    expect(tagColor('artemis')).toBe('159;182;255');
+    expect(tagColor('agent')).toBe(tagColor('artemis'));
+  });
+
   test('every palette names a player colour and the app exposes it as --player', () => {
     for (const v of VIEWS) {
       expect(PALETTES[v.id].player).toMatch(/^#[0-9a-f]{6}$/);
@@ -38,7 +46,7 @@ describe('red is hers', () => {
     expect(PALETTES.cosmos.player).not.toBe(PALETTES.cosmos.alert);
   });
 
-  test('the node she is reading is drawn full red, her trail keeps a red tint, the cosmos stays blue', () => {
+  test('the node she is reading is drawn full in her colour, her trail keeps a tint of it, the cosmos stays blue', () => {
     const { main } = attach();
     const d = controller.data;
     controller.applyLens();
@@ -49,18 +57,19 @@ describe('red is hers', () => {
     controller.agentVisit(d.sectors[1]);
     const red = rgba(PALETTES.cosmos.player);
     expect(near(colorAt(main.colors, d.sectors[1]), red)).toBe(true);
-    // The trail: tinted toward red, not full red, not what it was.
+    // The trail: tinted toward her colour, not full, not what it was.
     const trailColor = colorAt(main.colors, d.sectors[0]);
     expect(near(trailColor, red)).toBe(false);
     expect(trailColor).not.toEqual(before);
-    expect(trailColor[0]).toBeGreaterThan(before[0]);
+    const dist = (a: number[]) => Math.hypot(...a.slice(0, 3).map((v, k) => v - red[k]));
+    expect(dist(trailColor)).toBeLessThan(dist(before));
     // Untouched nodes keep their colour.
     expect(colorAt(main.colors, d.sectors[2])).toEqual(colorAt(main.colors, d.sectors[2]));
     expect(getState().agent.trail).toEqual([d.core, d.sectors[0]]);
     expect(getState().agent.at).toBe(d.sectors[1]);
   });
 
-  test('the links she walked are red', () => {
+  test('the links she walked are in her colour', () => {
     const { main } = attach();
     const d = controller.data;
     controller.agentVisit(d.core);

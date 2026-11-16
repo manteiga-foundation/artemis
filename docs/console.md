@@ -196,7 +196,7 @@ D hold the top row, as said aloud: "ASD". V keeps the middle row's first slot.
 | V | View: pull back from the Browser to the Cosmos, onto the current page; return from the Cosmos |
 | F | Focus: zoom to selection; else tour sectors, then fit all |
 | I | **Interceptor**: open the traffic inspector and proxy over the stage (lit while open; I closes it again; the card never changes) |
-| P | **Artemis** (Player Two): she reads the cosmos beside the operator, in red, and marks what she finds; P again stands her down |
+| P | **Artemis** (Player Two): she reads the cosmos beside the operator, in her purple, and marks what she finds; with her installed P also opens her conversation panel; P again stands her down |
 | R | Regenerate topology (emulated); in the owned browser the slot holds **E Scope**: show or hide hosts outside the review scope |
 | X | Clear selection, holds, targeting |
 
@@ -350,23 +350,29 @@ operator, in real time, marking what she finds. Emulated first, as everything he
 built and tested against a deterministic walk, and the real agent (a model with the session
 database as its memory) attaches to them later.
 
-- Red is hers. Every palette has `player` (`--player` on `.app`): the cosmos stays blue, and
-  everything she does is drawn in it. The node she is reading is full red; the nodes she has read
-  keep a red tint that fades with age (her trail, the last 48); the links she walked are red; a
-  finding holds its node red.
-- Her hand is visible on the stage (`PlayerTwoMarks.tsx`): a red reticle on the node she is reading
+- Purple is hers (`#9fb6ff`, the launcher's ARTEMIS tag, the maintainer's pick of six candidates
+  rendered in context; red until then). Every palette has `player` (`--player` on `.app`): the
+  cosmos stays blue, and everything she does is drawn in it. The node she is reading is full
+  purple; the nodes she has read keep a tint of it that fades with age (her trail, the last 48); the
+  links she walked are purple; a finding holds its node purple. Trade-off accepted with the pick:
+  her purple shares the cosmos blues' hue (226 degrees, sky `#7b98f0` is 225), so over the Cosmos
+  she reads by lightness, not hue. Her AGENT notices in the terminal wear it too.
+- Her replies in the conversation panel read as Hermes heads its own: a rule above and below in her
+  colour, her mark (the bow and arrow of A, `GiBowArrow`) and **Artemis** in bold, then her words,
+  trimmed and wrapped inside the panel (`AgentSurface.tsx`, tests/agent-panel.test.ts).
+- Her hand is visible on the stage (`PlayerTwoMarks.tsx`): a reticle on the node she is reading
   with one line of what she is doing (`Reading /checkout`, `Comparing /x with 4 siblings`,
-  `Anomaly on /api/session: token repeated in the query string`), and a red pin with its note on
+  `Anomaly on /api/session: token repeated in the query string`), and a pin with its note on
   every node she marked. Positions come from the tracked points, as the hub labels do.
 - No companion box. A portrait panel for her (`PlayerTwo.tsx`, a breathing core inside halo
   rings beside the Scope map, 210 px wide) shipped in ecf88be and was removed the next slice: the
   maintainer judged it not useful enough for the stage width it took. Her presence is her marks on
-  the stage, the red edge glow and the D button's state; a companion returns only if it answers a
+  the stage, the purple edge glow and the D button's state; a companion returns only if it answers a
   question (what she holds, her turns, her findings linked to evidence). The 3D portrait built
   before it lives on the local branch `player-two-portrait`, never pushed. The console's lens tabs
   size from their own words (`flex: 1 1 auto`) and drop to 12 px under a container query when the
   console is narrower than 520 px.
-- The edge glow breathes her red while she reads (`.autopilot-glow.is-player`), as it breathes gold
+- The edge glow breathes her purple while she reads (`.autopilot-glow.is-player`), as it breathes gold
   for the autopilot; with both playing it wears the two mixed (`.is-both`, `color-mix` of `--alert`
   and `--player`), a colour that is neither, so the operator knows both are on.
 - Labels and her marks are reconciled, never rebuilt (`HubLabels.tsx`, `PlayerTwoMarks.tsx`): a
@@ -889,7 +895,7 @@ actions yet), a pulse when a node is added, page titles and full-URL lists in a 
 - `tests/integration.test.ts` (added) — the Scope map wears the same frame as the other panels (the panels' own `.frame` paths match the command card's, `bg,line,line`; fails with FrameCorners' eight lines) and the bottom row is the map, the console and the card: no companion box, the console starting 8 to 24 px after the map.
 - `tests/integration.test.ts` (added) — labels stay put while the cosmos grows: with Artemis reading and the recorded cosmos fed two more pages, every marked label and her reticle are the same elements afterwards and none ever set opacity 0 (fails when the layer rebuilds on growth); with both players on, the glow's `--glow` is neither `--player` nor `--alert`.
 - `tests/recents.test.ts` — the recently engaged list: empty and malformed storage give an empty list, remembering puts the newest first with one entry per address and keeps five, a path is distinct from the bare host, ages read as a person says them (just now, 5 min ago, 3 h ago, yesterday, 4 days ago).
-- `tests/player-two.test.ts` — Player Two: every palette names her colour and the app exposes `--player`; the node she reads is full red, her trail tinted, the links she walked red; D is Artemis in the Cosmos (emulated and recorded) while the Browser keeps the autopilot; D starts her at the core and says so, D again stands her down keeping the trail; her walk is deterministic, never repeats a node and reaches every anomaly, each becoming a finding with a note; a finding stays after she stands down and after Clear.
+- `tests/player-two.test.ts` — Player Two: her colour is the ARTEMIS tag purple (#9fb6ff) in every palette and on her AGENT notices; every palette names her colour and the app exposes `--player`; the node she reads is full in it, her trail tinted toward it, the links she walked in it; D is Artemis in the Cosmos (emulated and recorded) while the Browser keeps the autopilot; D starts her at the core and says so, D again stands her down keeping the trail; her walk is deterministic, never repeats a node and reaches every anomaly, each becoming a finding with a note; a finding stays after she stands down and after Clear.
 - `tests/autopilot.test.ts` — the autopilot's control: D steps off, slow, regular, max, off, each step said and sent to the shell; outside the owned browser it says where it flies; the shell's reports (progress with time left, the site covered, the operator taking the controls); time left in plain words; the command flies the yoke, shows the speed as three squares and lights in flight; D is Artemis in the Cosmos. What it did for the site (a dialog answered, a popup closed) shows on the console as a note, unless the flight was turned off. The flight bar's words: `AP 12/40 · 3 MIN` and its percent from pages visited of pages known, `12/40` when narrow, `AP · STARTING` with no fill until the first report or with nothing known, `<1 MIN`, hours past an hour.
 - `tests/autopilot-plan.test.ts` — the flight plan over a fake site with a browser's history, every navigation fed to the real cosmos model: branch by branch with a return to the page between its links, sections first (the exact sequence of follows, backs and trips to a page), and the cosmos a tree around the core (fails when the return is removed); recorded pages never visited again while their links are explored; nine products, three visited; sign-out, log-out, delete, mail, phone, script, file, other-host and same-page links never followed, a subdomain followed; a dead link, a redirect out of the scope, a Back that lands elsewhere and a loop all passed; the stop flag; stopped during a page's dwell, the site stays where it is (no Back); progress with time left from the measured pace; templates and link verdicts. The answer to a site's dialog while it flies: OK to an alert, Leave to leave-this-page, Cancel to a confirm, a prompt or anything new. Menus built on demand (a fake site whose menu shows its children only when a control is opened, as an accordion, with a dropdown whose links sit hidden in the page): unfolded three levels deep, every screen behind them visited by the path that shows it (fails without the unfolding: nothing visited, the site said covered), never past the third level, never a control named delete, never signed out; a menu repeated on every page opened once per flight; a page whose only links are behind its menu still explored; four Mode.aspx?NavLinkID= screens from a menu all visited (not sampled). Templates and verdicts by query too: id-like values stand for any, other values name the page, tracking ignored; App.aspx?comp=A, B and C are three pages visited, not one.
 - `tests/page-load.test.ts` — the loading bar's progress: none without a load; a load starts low and creeps without reaching what the commit brings, never decreasing; each later phase raises it from where it was and never goes back (fails when a backwards signal is accepted); done fills the field for a moment then the bar is gone; a failure ends it the same way; late signals of a finished load, or with no load, change nothing; a new page starts the bar again from the bottom, even mid-load.

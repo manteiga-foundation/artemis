@@ -11,7 +11,7 @@ import { removeTree } from './remove-tree';
 // her the panel says she is not connected and how to set her up.
 
 const KEY = 'a1'.repeat(32);
-const REPLY = ['There are ', 'three pages: ', '/, /contact and /thanks.'];
+const REPLY = ['\n\nThere are ', 'three pages: ', '/, /contact and /thanks, under https://shop.example/catalogue/category/books/travel_2/index.html.'];
 let up = true;
 const asked: { auth: string | null; body: { model: string; stream: boolean; messages: { role: string; content: string }[] } }[] = [];
 const gateway = Bun.serve({
@@ -94,7 +94,7 @@ async function engaged(): Promise<{ page: Page; errors: string[]; sent: string[]
   return { page, errors, sent };
 }
 
-test('P opens her panel over the stage, in her red, keeping its clicks; without her it says she is not connected and how to set her up', async () => {
+test('P opens her panel over the stage, in her colour, keeping its clicks; without her it says she is not connected and how to set her up', async () => {
   up = false;
   const { page, errors } = await engaged();
   try {
@@ -148,7 +148,7 @@ test('with her gateway, a question streams her answer and her tool progress into
     // Her tool shows while it runs, then is marked done; her words arrive in pieces.
     await panel.locator('.agent-tool', { hasText: 'pages' }).waitFor({ state: 'visible' });
     await panel.locator('.agent-tool.is-done').waitFor({ state: 'visible', timeout: 5000 });
-    await panel.getByText(REPLY.join('')).waitFor({ state: 'visible', timeout: 5000 });
+    await panel.getByText(REPLY.join('').trim()).waitFor({ state: 'visible', timeout: 5000 });
     await panel.getByText('What pages are there?').waitFor({ state: 'visible' });
     expect(await ask.inputValue()).toBe('');
     expect(asked.length).toBe(before + 1);
@@ -157,6 +157,66 @@ test('with her gateway, a question streams her answer and her tool progress into
     await page.waitForTimeout(300);
     expect(sent.join('\n')).not.toContain(KEY);
     expect(await page.content()).not.toContain(KEY);
+    expect(errors).toEqual([]);
+  } finally {
+    await page.context().close();
+  }
+}, 40000);
+
+test('her reply reads like Hermes: a rule in her colour above and below, her bow and her name in bold, then her words, trimmed and wrapped inside the panel', async () => {
+  up = true;
+  const { page, errors } = await engaged();
+  try {
+    await page.keyboard.press('p');
+    const panel = page.getByRole('dialog', { name: 'Artemis' });
+    await panel.locator('.agent-link.is-on').waitFor({ state: 'visible' });
+    await panel.getByRole('textbox', { name: 'Ask Artemis' }).fill('What pages are there?');
+    await page.keyboard.press('Enter');
+    await panel.locator('.agent-turn.is-hers:not(.is-pending) .agent-words').waitFor({ state: 'visible', timeout: 8000 });
+    const look = await page.evaluate(() => {
+      const rgb = (hex: string) => {
+        const n = parseInt(hex.trim().slice(1), 16);
+        return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+      };
+      const player = rgb(getComputedStyle(document.querySelector('.app')!).getPropertyValue('--player'));
+      const turn = document.querySelector<HTMLElement>('.agent-turn.is-hers')!;
+      const t = getComputedStyle(turn);
+      const says = turn.querySelector<HTMLElement>('.agent-says')!;
+      const name = says.querySelector<HTMLElement>('.agent-name')!;
+      const words = turn.querySelector<HTMLElement>('.agent-words')!;
+      const panelBox = document.querySelector('.agent-surface')!.getBoundingClientRect();
+      return {
+        player,
+        top: `${t.borderTopWidth} ${t.borderTopStyle} ${t.borderTopColor}`,
+        bottom: `${t.borderBottomWidth} ${t.borderBottomStyle} ${t.borderBottomColor}`,
+        left: t.borderLeftWidth,
+        // The header comes first, before her tools and words.
+        first: turn.firstElementChild === says,
+        glyph: !!says.querySelector('svg'),
+        glyphColor: getComputedStyle(says.querySelector('svg')!).color,
+        glyphD: says.querySelector('svg path')?.getAttribute('d'),
+        name: name.textContent,
+        nameWeight: Number(getComputedStyle(name).fontWeight),
+        nameColor: getComputedStyle(name).color,
+        text: words.textContent,
+        overflow: words.scrollWidth - words.clientWidth,
+        right: words.getBoundingClientRect().right - panelBox.right
+      };
+    });
+    expect(look.top).toBe(`1px solid ${look.player}`);
+    expect(look.bottom).toBe(`1px solid ${look.player}`);
+    expect(look.left).toBe('0px');
+    expect(look.first).toBe(true);
+    expect(look.glyph).toBe(true);
+    expect(look.glyphColor).toBe(look.player);
+    // Her bow and arrow is the one on A (Target), the maintainer's pick.
+    expect(look.glyphD).toBe(await page.getByRole('button', { name: 'Target (A)' }).locator('svg[viewBox="0 0 512 512"] path').first().getAttribute('d'));
+    expect(look.name).toBe('Artemis');
+    expect(look.nameWeight).toBeGreaterThanOrEqual(700);
+    expect(look.nameColor).toBe(look.player);
+    expect(look.text).toBe(REPLY.join('').trim());
+    expect(look.overflow).toBeLessThanOrEqual(0);
+    expect(look.right).toBeLessThan(0);
     expect(errors).toEqual([]);
   } finally {
     await page.context().close();

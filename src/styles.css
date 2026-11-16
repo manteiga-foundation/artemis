@@ -2494,7 +2494,7 @@ html:has(.debug) #root {
 }
 
 /* ---------------------------------------------------------------- Player Two */
-/* Artemis reading beside the operator. Everything of hers is --player (red); the cosmos stays blue. */
+/* Artemis reading beside the operator. Everything of hers is --player (her purple); the cosmos stays blue. */
 .p2-layer {
   position: absolute;
   inset: 0;
@@ -2623,7 +2623,7 @@ html:has(.debug) #root {
   --glow: var(--player);
 }
 
-/* Both players at once: gold and red mixed, a colour that is neither. */
+/* Both players at once: gold and her purple mixed, a colour that is neither. */
 .autopilot-glow.is-both {
   --glow: color-mix(in oklch, var(--alert) 50%, var(--player));
 }
@@ -2637,7 +2637,7 @@ html:has(.debug) #root {
 }
 
 /* Her conversation panel (P): Artemis's own agent. A column over the right of the stage, in her
-   red; dense glass like the Interceptor's, since she is read line by line over the live page. */
+   purple; dense glass like the Interceptor's, since she is read line by line over the live page. */
 .stage .agent-surface {
   position: absolute;
   top: 58px;
@@ -2730,12 +2730,36 @@ html:has(.debug) #root {
 }
 
 .agent-turn.is-hers {
-  padding-left: 10px;
-  border-left: 2px solid var(--player);
+  padding: 10px 0;
+  border-top: 1px solid var(--player);
+  border-bottom: 1px solid var(--player);
+}
+
+.agent-says {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 6px !important;
+  color: var(--player);
+}
+
+.agent-glyph {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--player);
+}
+
+.agent-name {
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+  color: var(--player);
 }
 
 .agent-words {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   color: var(--white);
 }
 

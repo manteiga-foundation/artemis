@@ -92,7 +92,7 @@ each slice that changes it.
   page facts panel (title, forms) waits for the live page.
 - The configuration view's options other than the sound default, including the whole Autopilot
   category.
-- Player Two (P): Artemis reads the cosmos in red beside the operator and marks the
+- Player Two (P): Artemis reads the cosmos in her purple beside the operator and marks the
   emulated anomalies as findings; the walk and the findings are emulated (`docs/console.md`,
   "Player Two"). The real agent comes later.
 
