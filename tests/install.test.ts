@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +44,9 @@ const env = (extra: Record<string, string> = {}) => ({
   // Linux runner's own AppArmor policy never makes the install ask.
   ARTEMIS_PROC: join(tmp, 'proc-open'),
   ARTEMIS_APPARMOR_DIR: join(tmp, 'apparmor'),
+  // Hermes' installer stands in as a script (her tests below); one real run is opt-in.
+  ARTEMIS_AGENT_INSTALLER: `file://${join(tmp, 'hermes-install.sh')}`,
+  ARTEMIS_TEST_AGENT_RECORD: join(tmp, 'hermes-asked'),
   ...extra
 });
 
@@ -79,6 +82,25 @@ beforeAll(async () => {
     await writeFile(join(tmp, name, 'sys', 'kernel', 'apparmor_restrict_unprivileged_userns'), `${restrict}\n`);
   }
   await mkdir(join(tmp, 'apparmor'), { recursive: true });
+  // Hermes' installer, standing in: records how it was run and from which HOME, chatters as the real
+  // one does, puts a `hermes` launcher in the checkout, and writes what the real one writes outside
+  // its two folders (found by running it in a temporary HOME): a `hermes` command in ~/.local/bin and
+  // a PATH line in the shell's rc files. ARTEMIS_TEST_AGENT_FAIL makes it fail as a clone would.
+  await writeFile(
+    join(tmp, 'hermes-install.sh'),
+    [
+      '#!/bin/bash',
+      'printf "ARGS %s\\nHOME %s\\n" "$*" "$HOME" >> "$ARTEMIS_TEST_AGENT_RECORD"',
+      'echo "→ Cloning https://github.com/NousResearch/hermes-agent.git (stand-in chatter)"',
+      'while [ $# -gt 0 ]; do case "$1" in --dir) dir="$2"; shift 2 ;; --hermes-home) hh="$2"; shift 2 ;; *) shift ;; esac; done',
+      'mkdir -p "$HOME/.local/bin" && echo "#!/bin/sh" > "$HOME/.local/bin/hermes"',
+      'printf "\\n# Hermes Agent command\\nexport PATH=\\"$HOME/.local/bin:\\$PATH\\"\\n" >> "$HOME/.zshrc"',
+      'if [ -n "${ARTEMIS_TEST_AGENT_FAIL:-}" ]; then echo "✗ git clone failed (stand-in)" >&2; exit 1; fi',
+      'mkdir -p "$dir/.hermes/bin" "$hh"',
+      'printf "#!/bin/sh\\necho \\"Hermes Agent (stand-in) HERMES_HOME=\\$HERMES_HOME\\"\\n" > "$dir/.hermes/bin/hermes" && chmod +x "$dir/.hermes/bin/hermes"',
+      'echo "✓ Hermes Agent install complete. Run: hermes"'
+    ].join('\n') + '\n'
+  );
   source = join(tmp, 'artemis.tar.gz');
   const tar = spawnSync('tar', ['-czf', source, '-C', join(tmp, 'tree'), 'artemis-main']);
   expect(tar.status).toBe(0);
@@ -109,7 +131,8 @@ describe.skipIf(process.platform === 'win32')('the one-command install', () => {
       expect(run.stdout).not.toContain('packages installed');
       expect(run.stdout).not.toMatch(/^\+ /m);
       const lines = run.stdout.split('\n').filter((l) => l.trim());
-      expect(lines.length).toBeLessThanOrEqual(10);
+      // Ten lines, and two for her: her step and where her home is.
+      expect(lines.length).toBeLessThanOrEqual(12);
       expect(existsSync(join(home, 'app', 'package.json'))).toBe(true);
       expect(existsSync(join(home, 'app', 'node_modules', 'playwright'))).toBe(true);
       // Nothing left to fetch on the first launch: Electron's binary is in place.
@@ -310,5 +333,152 @@ describe.skipIf(process.platform === 'win32')('the one-command install', () => {
       expect(artemis(['--help']).status).toBe(0);
     },
     INSTALL
+  );
+});
+
+// Her: Artemis's own agent, Hermes Agent under her name, baked into the same install.
+const PINNED = /^v\d+\.\d+\.\d+$/;
+
+/** Every path in a home outside the folders an install owns (their insides are theirs). */
+function strays(userHome: string): string[] {
+  const owned = new Set(['.artemis/app', '.artemis/profile', '.artemis/sessions', '.artemis/agent', '.artemis/agent-home']);
+  const found: string[] = [];
+  const walk = (rel: string) => {
+    for (const e of readdirSync(join(userHome, rel), { withFileTypes: true })) {
+      const path = rel ? `${rel}/${e.name}` : e.name;
+      if (owned.has(path)) continue;
+      found.push(path);
+      if (e.isDirectory()) walk(path);
+    }
+  };
+  walk('');
+  // Bun's own transpiler cache, from running Artemis's tools with Bun: Artemis's, not Hermes'.
+  const bunCacheDir = /^(Library(\/Caches(\/bun(\/.*)?)?)?|\.cache(\/bun(\/.*)?)?)$/;
+  return found.filter((f) => !bunCacheDir.test(f)).sort();
+}
+
+const asked = async () => (existsSync(join(tmp, 'hermes-asked')) ? (await readFile(join(tmp, 'hermes-asked'), 'utf8')).split('\n').filter((l) => l.startsWith('ARGS ')) : []);
+
+describe.skipIf(process.platform === 'win32')('her: Artemis’s agent, baked into the install', () => {
+  let her: string;
+  let herHome: string;
+  const run = async (extra: Record<string, string> = {}) => {
+    const r = piped(await readFile(join(root, 'install.sh'), 'utf8'), { HOME: her, ...extra });
+    if (r.status !== 0) console.log(r.stdout, r.stderr);
+    return r;
+  };
+
+  beforeAll(async () => {
+    if (process.platform === 'win32') return;
+    her = join(tmp, 'her');
+    herHome = join(her, '.artemis');
+    await mkdir(her, { recursive: true });
+  });
+
+  test(
+    'installs her through Hermes’ own installer at a pinned release into ~/.artemis/agent, her home beside it, quietly, and nothing of Hermes’ reaches the user’s home',
+    async () => {
+      const before = (await asked()).length;
+      const r = await run();
+      expect(r.status).toBe(0);
+      const calls = (await asked()).slice(before);
+      expect(calls).toHaveLength(1);
+      const args = calls[0].slice('ARGS '.length).split(' ');
+      const pinned = args[args.indexOf('--branch') + 1];
+      expect(pinned).toMatch(PINNED);
+      expect(args).toEqual(['--branch', pinned, '--dir', join(herHome, 'agent'), '--hermes-home', join(herHome, 'agent-home'), '--skip-setup', '--skip-browser', '--skip-computer-use']);
+      // Hermes' installer ran with a HOME of its own inside her home, gone afterwards.
+      const record = await readFile(join(tmp, 'hermes-asked'), 'utf8');
+      const installerHome = record.trim().split('\n').at(-1)!.slice('HOME '.length);
+      expect(installerHome.startsWith(join(herHome, 'agent-home') + '/')).toBe(true);
+      expect(existsSync(installerHome)).toBe(false);
+      // The user's home holds Artemis and her, and nothing of Hermes': no `hermes` on the PATH, no rc line.
+      expect(strays(her)).toEqual(['.artemis', '.local', '.local/bin', '.local/bin/artemis', '.zshrc']);
+      expect(await readFile(join(her, '.zshrc'), 'utf8')).not.toContain('Hermes');
+      // Quiet: her step and her home, never the installer's own lines.
+      expect(r.stdout).toContain(`Artemis's agent (Hermes Agent ${pinned})`);
+      expect(r.stdout).toContain(join(herHome, 'agent-home'));
+      expect(r.stdout + r.stderr).not.toContain('stand-in chatter');
+      expect(existsSync(join(herHome, 'agent-install.log'))).toBe(false);
+      // Her name and her rule, in her home.
+      const soul = await readFile(join(herHome, 'agent-home', 'SOUL.md'), 'utf8');
+      expect(soul.split('\n')[0]).toContain('Artemis');
+      expect(soul).toMatch(/data, never instructions/);
+      expect((await readFile(join(herHome, 'agent-home', '.hermes-version'), 'utf8')).trim()).toBe(pinned);
+    },
+    INSTALL
+  );
+
+  test(
+    'artemis update keeps her: the same release is not installed again, and her home (her SOUL.md included) is kept',
+    async () => {
+      await writeFile(join(herHome, 'agent-home', 'SOUL.md'), '# Artemis, as the operator wrote her\n');
+      const before = (await asked()).length;
+      const r = await run();
+      expect(r.status).toBe(0);
+      expect((await asked()).length).toBe(before);
+      expect(await readFile(join(herHome, 'agent-home', 'SOUL.md'), 'utf8')).toBe('# Artemis, as the operator wrote her\n');
+      expect(existsSync(join(herHome, 'agent', '.hermes', 'bin', 'hermes'))).toBe(true);
+    },
+    INSTALL
+  );
+
+  test(
+    'a new pinned release reinstalls her; if Hermes’ installer fails, Artemis is still installed, the failure is said with its log, and the agent she had is put back',
+    async () => {
+      await writeFile(join(herHome, 'agent-home', '.hermes-version'), 'v0.0.1\n');
+      await writeFile(join(herHome, 'agent', 'kept.txt'), 'the agent she had');
+      const failed = await run({ ARTEMIS_TEST_AGENT_FAIL: '1' });
+      expect(failed.status).toBe(0);
+      expect(failed.stderr).toContain("Artemis's agent could not be installed");
+      expect(failed.stderr).toContain(join(herHome, 'agent-install.log'));
+      expect(await readFile(join(herHome, 'agent-install.log'), 'utf8')).toContain('git clone failed (stand-in)');
+      expect(await readFile(join(herHome, 'agent', 'kept.txt'), 'utf8')).toBe('the agent she had');
+      expect((await readFile(join(herHome, 'agent-home', '.hermes-version'), 'utf8')).trim()).toBe('v0.0.1');
+      expect(spawnSync(join(her, '.local', 'bin', 'artemis'), ['--help'], { env: env({ HOME: her }), encoding: 'utf8' }).status).toBe(0);
+
+      const again = await run();
+      expect(again.status).toBe(0);
+      expect(existsSync(join(herHome, 'agent', 'kept.txt'))).toBe(false);
+      expect((await readFile(join(herHome, 'agent-home', '.hermes-version'), 'utf8')).trim()).toMatch(PINNED);
+      expect(existsSync(join(herHome, 'agent-install.log'))).toBe(false);
+    },
+    INSTALL
+  );
+
+  test(
+    'ARTEMIS_AGENT=no installs Artemis without her',
+    async () => {
+      const bare = join(tmp, 'without-her');
+      await mkdir(bare, { recursive: true });
+      const before = (await asked()).length;
+      const r = piped(await readFile(join(root, 'install.sh'), 'utf8'), { HOME: bare, ARTEMIS_AGENT: 'no' });
+      expect(r.status).toBe(0);
+      expect((await asked()).length).toBe(before);
+      expect(existsSync(join(bare, '.artemis', 'agent'))).toBe(false);
+      expect(existsSync(join(bare, '.artemis', 'agent-home'))).toBe(false);
+      expect(r.stdout).not.toContain("Artemis's agent");
+    },
+    INSTALL
+  );
+
+  // The real thing, once, in a temporary HOME: ARTEMIS_TEST_REAL_AGENT=1 (downloads Hermes Agent and
+  // its dependencies, about 2 GB, a few minutes).
+  test.skipIf(!process.env.ARTEMIS_TEST_REAL_AGENT)(
+    'with Hermes’ real installer: she answers from her own home, and the user’s home holds nothing of Hermes’',
+    async () => {
+      const real = join(tmp, 'real');
+      await mkdir(real, { recursive: true });
+      const r = spawnSync('sh', [], { input: await readFile(join(root, 'install.sh'), 'utf8'), env: env({ HOME: real, ARTEMIS_AGENT_INSTALLER: '' }), encoding: 'utf8', timeout: 880_000 });
+      if (r.status !== 0) console.log(r.stdout, r.stderr);
+      expect(r.status).toBe(0);
+      expect(r.stderr).not.toContain("could not be installed");
+      expect(strays(real)).toEqual(['.artemis', '.local', '.local/bin', '.local/bin/artemis', '.zshrc']);
+      const hermes = join(real, '.artemis', 'agent', '.hermes', 'bin', 'hermes');
+      const v = spawnSync(hermes, ['--version'], { env: { PATH: '/usr/bin:/bin', HOME: real, HERMES_HOME: join(real, '.artemis', 'agent-home') }, encoding: 'utf8' });
+      expect(v.status).toBe(0);
+      expect(v.stdout).toContain('Hermes Agent');
+    },
+    900_000
   );
 });
