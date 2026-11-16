@@ -72,6 +72,12 @@ describe('her gateway: the pure parts', () => {
     expect(env.API_SERVER_CORS_ORIGINS).toBeUndefined();
   });
 
+  test('her gateway locks live in her home: the user’s own Hermes keeps one host lock per OS user (~/.local/state/hermes), and hers never meets it', () => {
+    const p = agentPaths('/u/.artemis');
+    const env = gatewayEnv({ HOME: '/u', HERMES_GATEWAY_LOCK_DIR: '/u/.local/state/hermes/gateway-locks' }, { paths: p, port: 47123, key: 'k'.repeat(64) });
+    expect(env.HERMES_GATEWAY_LOCK_DIR).toBe(join(p.home, 'gateway-locks'));
+  });
+
   test('never the default Hermes port, and never a home inside the user’s own Hermes', () => {
     const p = agentPaths('/u/.artemis');
     expect(HERMES_DEFAULT_PORT).toBe(8642);

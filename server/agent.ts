@@ -86,6 +86,9 @@ export function gatewayEnv(base: Record<string, string | undefined>, o: { paths:
   return {
     ...env,
     HERMES_HOME: o.paths.home,
+    // Hermes keeps its one-gateway-per-host lock per OS user (~/.local/state/hermes) unless this
+    // says otherwise: without it her gateway meets the user's own and refuses (or attaches to it).
+    HERMES_GATEWAY_LOCK_DIR: join(o.paths.home, 'gateway-locks'),
     API_SERVER_ENABLED: 'true',
     API_SERVER_HOST: '127.0.0.1',
     API_SERVER_PORT: String(o.port),
