@@ -77,6 +77,13 @@ each slice that changes it.
 - App identity: `public/icon.svg` -> `shell/icon.png` (`scripts/icon.ts`) on the Dock, the window
   and the page; dark native title bar. In development the Dock tooltip and app menu still say
   Electron (the binary's bundle name).
+- Her: Artemis's own agent, Hermes Agent (Nous Research, MIT) at a pinned release, baked into the
+  installers (`docs/console.md`, "Agent"). The launcher starts her gateway from her home; P opens her
+  conversation panel, streamed, in her purple; her tools read the session database. Verified end to
+  end on macOS (she answers through her tools in about 10 s). Windows: the installer step and its
+  tests pass in the ARM64 VM; on Windows on ARM she is left out unless `ARTEMIS_AGENT=yes` (Hermes
+  needs Visual Studio Build Tools there); x64 Windows and Linux install her but are not yet seen
+  answering on a real machine.
 
 ## Emulated today
 

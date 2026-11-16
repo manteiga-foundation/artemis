@@ -447,6 +447,21 @@ describe.skipIf(process.platform === 'win32')('her: Artemis’s agent, baked int
   );
 
   test(
+    'a first install of her that fails leaves nothing of her behind, only its log (Artemis installs without her)',
+    async () => {
+      const fresh = join(tmp, 'fresh-fail');
+      await mkdir(fresh, { recursive: true });
+      const r = piped(await readFile(join(root, 'install.sh'), 'utf8'), { HOME: fresh, ARTEMIS_TEST_AGENT_FAIL: '1' });
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain("Artemis's agent could not be installed");
+      expect(existsSync(join(fresh, '.artemis', 'agent'))).toBe(false);
+      expect(existsSync(join(fresh, '.artemis', 'agent-home'))).toBe(false);
+      expect(existsSync(join(fresh, '.artemis', 'agent-install.log'))).toBe(true);
+    },
+    INSTALL
+  );
+
+  test(
     'ARTEMIS_AGENT=no installs Artemis without her',
     async () => {
       const bare = join(tmp, 'without-her');

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { agentPaths, agentRootFor, agentState, ensureKey, freeLoopbackPort, gatewayCommand, gatewayEnv, mcpRegistration, startAgent, HERMES_DEFAULT_PORT } from '../server/agent';
 import { CONSOLE_HEADER, handleAgent, resolveLink, SETUP_HINT } from '../server/agent-route';
 import { removeTree } from './remove-tree';
@@ -22,13 +22,20 @@ afterAll(async () => {
 
 describe('her gateway: the pure parts', () => {
   test('her checkout and her home live inside Artemis’s home, her launcher inside her checkout', () => {
-    const p = agentPaths('/u/.artemis');
+    const p = agentPaths('/u/.artemis', 'darwin');
     expect(p.dir).toBe(join('/u/.artemis', 'agent'));
     expect(p.home).toBe(join('/u/.artemis', 'agent-home'));
     expect(p.hermes).toBe(join('/u/.artemis', 'agent', '.hermes', 'bin', 'hermes'));
     expect(p.env).toBe(join('/u/.artemis', 'agent-home', '.env'));
     expect(p.runtime).toBe(join('/u/.artemis', 'agent-home', 'artemis-runtime.json'));
     expect(p.log).toBe(join('/u/.artemis', 'agent-home', 'logs', 'artemis-gateway.log'));
+  });
+
+  test('on Windows Hermes publishes her launcher into her home’s bin: hermes.exe, or hermes.cmd when only that was minted', () => {
+    const bin = join('/u/.artemis', 'agent-home', 'bin');
+    expect(agentPaths('/u/.artemis', 'win32', () => false).hermes).toBe(join(bin, 'hermes.exe'));
+    expect(agentPaths('/u/.artemis', 'win32', (f) => f === join(bin, 'hermes.cmd')).hermes).toBe(join(bin, 'hermes.cmd'));
+    expect(agentPaths('/u/.artemis', 'win32', () => true).hermes).toBe(join(bin, 'hermes.exe'));
   });
 
   test('her key is made once and kept in her home’s .env; a weak or missing one is replaced, the rest of the file kept', () => {
@@ -99,7 +106,7 @@ describe('her gateway: the pure parts', () => {
     const home = join(tmp, 'state');
     const p = agentPaths(home);
     expect(agentState(p)).toBe('not-installed');
-    await mkdir(join(p.dir, '.hermes', 'bin'), { recursive: true });
+    await mkdir(dirname(p.hermes), { recursive: true });
     await writeFile(p.hermes, '#!/bin/sh\n');
     expect(agentState(p)).toBe('installed');
   });
@@ -127,10 +134,12 @@ describe('her gateway, started and stopped by the launcher', () => {
     expect(await startAgent({ artemisHome: join(tmp, 'nobody'), mcpScript: '/app/server/agent-mcp.ts' })).toBeNull();
   });
 
-  test('installed: her own launcher runs the gateway from her home on a free port with her key, her tools registered once; stop ends it and forgets her runtime', async () => {
+  // The stand-in launcher is a POSIX shell script; on Windows the real launcher is checked end to
+  // end in the VM (her gateway started by the launcher, a question answered, nothing left after Ctrl+C).
+  test.skipIf(process.platform === 'win32')('installed: her own launcher runs the gateway from her home on a free port with her key, her tools registered once; stop ends it and forgets her runtime', async () => {
     const root = join(tmp, 'started');
     const p = agentPaths(root);
-    await mkdir(join(p.dir, '.hermes', 'bin'), { recursive: true });
+    await mkdir(dirname(p.hermes), { recursive: true });
     await mkdir(p.home, { recursive: true });
     await writeFile(p.env, 'OPENROUTER_API_KEY=sk-test\n');
     // Her launcher, standing in: `config set` is recorded; `gateway run` serves /health on her port

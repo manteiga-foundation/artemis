@@ -70,6 +70,8 @@ install_agent() {
   fi
   rm -rf "$own" "$script" "$agent_dir"
   [ ! -d "$home/.agent-old" ] || mv "$home/.agent-old" "$agent_dir"
+  # A first install that fails leaves nothing of her behind (an update's failure keeps her home).
+  [ -f "$agent_home/.hermes-version" ] || rm -rf "$agent_home"
   return 1
 }
 

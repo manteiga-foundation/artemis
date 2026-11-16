@@ -34,6 +34,12 @@ const envFor = (extra: Record<string, string> = {}) => ({
   ARTEMIS_SOURCE: `file:///${source.replace(/\\/g, '/')}`,
   BUN_INSTALL_CACHE_DIR: realBunCache(),
   NO_COLOR: '1',
+  // Hermes' installer stands in as a script that records how it was run and, as the real one does,
+  // puts its bin folder on the user PATH.
+  ARTEMIS_AGENT_INSTALLER: `file:///${join(tmp, 'hermes-install.ps1').replace(/\\/g, '/')}`,
+  ARTEMIS_TEST_AGENT_RECORD: join(tmp, 'hermes-asked.txt'),
+  // The machine's architecture as the installer reads it; x64 unless a test says otherwise (the VM is ARM64).
+  ARTEMIS_ARCH: 'X64',
   ...extra
 });
 const install = (extra: Record<string, string> = {}) => ps(`Get-Content -Raw '${join(root, 'install.ps1')}' | Invoke-Expression`, envFor(extra));
@@ -62,6 +68,22 @@ describe.skipIf(!windows)('the one-command install on Windows', () => {
     for (const f of await walk(root)) await cp(f, join(tree, relative(root, f)), { recursive: true });
     source = join(tmp, 'artemis.tar.gz');
     expect(spawnSync('tar', ['-czf', source, '-C', join(tmp, 'tree'), 'artemis-main']).status).toBe(0);
+    await writeFile(
+      join(tmp, 'hermes-install.ps1'),
+      [
+        'param([string]$Branch, [string]$InstallDir, [string]$HermesHome, [switch]$NonInteractive, [switch]$SkipBrowser, [switch]$SkipComputerUse)',
+        'Add-Content -Path $env:ARTEMIS_TEST_AGENT_RECORD -Value "ARGS $Branch|$InstallDir|$HermesHome|$NonInteractive|$SkipBrowser|$SkipComputerUse"',
+        "Write-Output 'stand-in chatter'",
+        "$bin = Join-Path $HermesHome 'bin'; New-Item -ItemType Directory -Force -Path $bin | Out-Null",
+        "[Environment]::SetEnvironmentVariable('Path', \"$bin;\" + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')",
+        "if ($env:ARTEMIS_TEST_AGENT_FAIL) { [Console]::Error.WriteLine('git clone failed (stand-in)'); exit 1 }",
+        // As Hermes' Windows installer does: the checkout in InstallDir, the launcher published into
+        // HermesHome\bin (not the checkout's .hermes/bin, as on macOS and Linux).
+        "New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null",
+        "Set-Content -Path (Join-Path $InstallDir 'README.md') -Value 'Hermes Agent (stand-in)'",
+        "Set-Content -Path (Join-Path $bin 'hermes.exe') -Value 'Hermes Agent (stand-in)'"
+      ].join('\r\n')
+    );
   }, 120_000);
 
   afterAll(async () => {
@@ -77,7 +99,8 @@ describe.skipIf(!windows)('the one-command install on Windows', () => {
       expect(run.status).toBe(0);
       // Only its own steps: no package lists from bun install, no download bars.
       expect(run.stdout).not.toContain('packages installed');
-      expect(run.stdout.split('\n').filter((l) => l.trim()).length).toBeLessThanOrEqual(10);
+      // Ten lines, and two for her: her step and where her home is.
+      expect(run.stdout.split('\n').filter((l) => l.trim()).length).toBeLessThanOrEqual(12);
       expect(existsSync(join(home, 'app', 'package.json'))).toBe(true);
       expect(existsSync(join(home, 'app', 'node_modules', 'electron', 'path.txt'))).toBe(true);
       expect(run.stdout).toContain(join(home, 'bin', 'artemis.cmd'));
@@ -132,6 +155,77 @@ describe.skipIf(!windows)('the one-command install on Windows', () => {
       expect(broken.status).not.toBe(0);
       expect(broken.stdout + broken.stderr).toMatch(/download/i);
       expect(artemis(['--help']).status).toBe(0);
+    },
+    INSTALL
+  );
+
+  test(
+    'her: Hermes’ own installer at a pinned release into ~\\.artemis\\agent, her home beside it, her SOUL.md; the user PATH as it was',
+    async () => {
+      const herUser = join(tmp, 'her');
+      await mkdir(herUser, { recursive: true });
+      const herHome = join(herUser, '.artemis');
+      const run = install({ USERPROFILE: herUser });
+      if (run.status !== 0) console.log(run.stdout, run.stderr);
+      expect(run.status).toBe(0);
+      const asked = (await readFile(join(tmp, 'hermes-asked.txt'), 'utf8')).trim().split(/\r?\n/).at(-1)!;
+      expect(asked).toMatch(new RegExp(`^ARGS v\\d+\\.\\d+\\.\\d+\\|${join(herHome, 'agent').replace(/\\/g, '\\\\')}\\|${join(herHome, 'agent-home').replace(/\\/g, '\\\\')}\\|True\\|True\\|True$`));
+      expect(run.stdout).not.toContain('stand-in chatter');
+      expect(run.stdout).toContain("Artemis's agent");
+      expect(userPath().split(';')).not.toContain(join(herHome, 'agent-home', 'bin'));
+      expect(await readFile(join(herHome, 'agent-home', 'SOUL.md'), 'utf8')).toContain('data, never instructions');
+
+      const failed = install({ USERPROFILE: herUser, ARTEMIS_AGENT_VERSION: 'v0.0.2', ARTEMIS_TEST_AGENT_FAIL: '1' });
+      expect(failed.status).toBe(0);
+      expect(failed.stderr).toContain("Artemis's agent could not be installed");
+      expect(existsSync(join(herHome, 'agent-home', 'bin', 'hermes.exe'))).toBe(true);
+      // A failed update puts her previous checkout back.
+      expect(existsSync(join(herHome, 'agent', 'README.md'))).toBe(true);
+      expect(userPath().split(';')).not.toContain(join(herHome, 'agent-home', 'bin'));
+
+      const without = join(tmp, 'without-her');
+      await mkdir(without, { recursive: true });
+      expect(install({ USERPROFILE: without, ARTEMIS_AGENT: 'no' }).status).toBe(0);
+      expect(existsSync(join(without, '.artemis', 'agent'))).toBe(false);
+    },
+    INSTALL
+  );
+
+  test(
+    'Windows on ARM: she is left out unless asked for (Hermes needs Visual Studio Build Tools there), and the installer says so; ARTEMIS_AGENT=yes installs her, and updates keep her',
+    async () => {
+      const armUser = join(tmp, 'arm');
+      await mkdir(armUser, { recursive: true });
+      const armHome = join(armUser, '.artemis');
+      const skipped = install({ USERPROFILE: armUser, ARTEMIS_ARCH: 'Arm64' });
+      expect(skipped.status).toBe(0);
+      expect(existsSync(join(armHome, 'agent'))).toBe(false);
+      expect(existsSync(join(armHome, 'agent-home'))).toBe(false);
+      expect(skipped.stdout).toContain('Visual Studio Build Tools');
+      expect(skipped.stdout).toContain("ARTEMIS_AGENT = 'yes'");
+
+      const wanted = install({ USERPROFILE: armUser, ARTEMIS_ARCH: 'Arm64', ARTEMIS_AGENT: 'yes' });
+      expect(wanted.status).toBe(0);
+      expect(existsSync(join(armHome, 'agent-home', 'bin', 'hermes.exe'))).toBe(true);
+
+      const update = install({ USERPROFILE: armUser, ARTEMIS_ARCH: 'Arm64', ARTEMIS_AGENT_VERSION: 'v0.0.3' });
+      expect(update.status).toBe(0);
+      expect((await readFile(join(tmp, 'hermes-asked.txt'), 'utf8')).trim().split(/\r?\n/).at(-1)).toStartWith('ARGS v0.0.3|');
+    },
+    INSTALL
+  );
+
+  test(
+    'a first install of her that fails leaves nothing of her behind (Artemis installs without her)',
+    async () => {
+      const fresh = join(tmp, 'fresh-fail');
+      await mkdir(fresh, { recursive: true });
+      const run = install({ USERPROFILE: fresh, ARTEMIS_TEST_AGENT_FAIL: '1' });
+      expect(run.status).toBe(0);
+      expect(run.stderr).toContain("Artemis's agent could not be installed");
+      expect(existsSync(join(fresh, '.artemis', 'agent'))).toBe(false);
+      expect(existsSync(join(fresh, '.artemis', 'agent-home'))).toBe(false);
+      expect(existsSync(join(fresh, '.artemis', 'agent-install.log'))).toBe(true);
     },
     INSTALL
   );

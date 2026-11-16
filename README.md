@@ -249,6 +249,8 @@ MIT, see `LICENSE`. Third-party assets keep their own licences, listed below.
 - [Arwes](https://arwes.dev) (MIT) for frames, animators and bleeps. The shipped sound files are the
   free sample files from the Arwes repository and are used for development only.
 - [cosmos.gl](https://cosmos.gl) (MIT) for the GPU graph.
+- [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous Research (MIT): Artemis's own
+  agent is Hermes Agent under her name, installed at a pinned release by the installers.
 - Icons: [Game-icons.net](https://game-icons.net) (CC BY 3.0) via `react-icons/gi`; the View glyph is
   Font Awesome Free (CC BY 4.0) via `react-icons/fa6`.
 - Fonts: Titillium Web and JetBrains Mono (OFL) via Fontsource.

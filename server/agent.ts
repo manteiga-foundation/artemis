@@ -29,13 +29,25 @@ export interface AgentPaths {
   log: string;
 }
 
-export const agentPaths = (artemisHome: string): AgentPaths => {
+/**
+ * Her folders. Her launcher: on macOS and Linux Hermes' installer publishes it inside the checkout
+ * (.hermes/bin/hermes); on Windows into HERMES_HOME\bin, as hermes.exe (hermes.cmd only when its
+ * pip could not mint an .exe).
+ */
+export const agentPaths = (artemisHome: string, platform: NodeJS.Platform = process.platform, exists: (path: string) => boolean = existsSync): AgentPaths => {
   const dir = join(artemisHome, 'agent');
   const home = join(artemisHome, 'agent-home');
+  const winBin = join(home, 'bin');
+  const hermes =
+    platform === 'win32'
+      ? exists(join(winBin, 'hermes.exe')) || !exists(join(winBin, 'hermes.cmd'))
+        ? join(winBin, 'hermes.exe')
+        : join(winBin, 'hermes.cmd')
+      : join(dir, '.hermes', 'bin', 'hermes');
   return {
     dir,
     home,
-    hermes: join(dir, '.hermes', 'bin', process.platform === 'win32' ? 'hermes.cmd' : 'hermes'),
+    hermes,
     env: join(home, '.env'),
     runtime: join(home, 'artemis-runtime.json'),
     log: join(home, 'logs', 'artemis-gateway.log')
