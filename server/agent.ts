@@ -8,6 +8,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { homedir } from 'node:os';
 import { dirname, join, relative, isAbsolute } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { artemisSoul, soulToWrite } from './agent-soul';
+import { SESSION_SCHEMA } from './session-schema';
 
 /** The port a user's own Hermes gateway listens on by default: never hers. */
 export const HERMES_DEFAULT_PORT = 8642;
@@ -85,14 +87,14 @@ const inside = (child: string, parent: string) => {
   return r === '' || (!r.startsWith('..') && !isAbsolute(r));
 };
 
-/** Her gateway's environment: the caller's, minus anything of another Hermes, plus hers. */
-export function gatewayEnv(base: Record<string, string | undefined>, o: { paths: AgentPaths; port: number; key: string }): Record<string, string> {
+/** Her gateway's environment: the caller's, minus anything of another Hermes or another browser, plus hers. */
+export function gatewayEnv(base: Record<string, string | undefined>, o: { paths: AgentPaths; port: number; key: string; cdp?: string | null }): Record<string, string> {
   if (o.port === HERMES_DEFAULT_PORT) throw new Error(`her gateway never takes ${HERMES_DEFAULT_PORT}, the user's own Hermes port`);
   const userHermes = join(base.HOME || homedir(), '.hermes');
   if (inside(o.paths.home, userHermes)) throw new Error(`her home must not be inside the user's own Hermes (${userHermes})`);
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(base)) {
-    if (v === undefined || k.startsWith('HERMES_') || k.startsWith('API_SERVER_')) continue;
+    if (v === undefined || k.startsWith('HERMES_') || k.startsWith('API_SERVER_') || k.startsWith('BU_') || k.startsWith('BH_') || k === 'BROWSER_CDP_URL') continue;
     env[k] = v;
   }
   return {
@@ -105,8 +107,32 @@ export function gatewayEnv(base: Record<string, string | undefined>, o: { paths:
     API_SERVER_HOST: '127.0.0.1',
     API_SERVER_PORT: String(o.port),
     API_SERVER_KEY: o.key,
-    API_SERVER_MODEL_NAME: AGENT_MODEL
+    API_SERVER_MODEL_NAME: AGENT_MODEL,
+    // Her browser tool's harness marks the tab it drives by prefixing the page's title: never on the
+    // site under review.
+    BH_TAB_MARKER: '0',
+    ...(o.cdp
+      ? {
+          // Her body: the owned browser, through its debugging port. The operator chose the target, an
+          // intranet or a local build as often as not, so private addresses are hers to browse.
+          BROWSER_CDP_URL: o.cdp,
+          HERMES_ALLOW_PRIVATE_URLS: 'true'
+        }
+      : {})
   };
+}
+
+/**
+ * The owned browser's debugging address. Playwright starts the shell with a debugging port of the
+ * system's choosing, and Chromium writes it into the profile as DevToolsActivePort (port, then path).
+ */
+export function browserEndpoint(userDataDir: string): string | null {
+  try {
+    const port = readFileSync(join(userDataDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]?.trim();
+    return port && /^\d{1,5}$/.test(port) ? `http://127.0.0.1:${port}` : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A port nothing listens on, on loopback; never the user's Hermes port. `offer` is a seam for tests. */
@@ -126,12 +152,8 @@ export async function freeLoopbackPort(offer: () => number = () => 0): Promise<n
   throw new Error('no free loopback port for her gateway');
 }
 
-/** Her tools (server/agent-mcp.ts) as `hermes config set` pairs: the artemis MCP server, run by this Bun. */
-export const mcpRegistration = (o: { bun: string; script: string; runtime: string }): [string, string][] => [
-  ['mcp_servers.artemis.command', o.bun],
-  ['mcp_servers.artemis.args', JSON.stringify(['run', o.script])],
-  ['mcp_servers.artemis.env.ARTEMIS_RUNTIME', o.runtime]
-];
+/** An earlier Artemis registered tools of hers as the `artemis` MCP server in her config. */
+const OLD_REGISTRATION = /^mcp_servers:[ \t]*\r?\n(?:[ \t]+.*\r?\n|\r?\n)*?[ \t]+artemis:/m;
 
 export interface RunningAgent {
   url: string;
@@ -148,10 +170,11 @@ export interface RunningAgent {
 
 /**
  * Starts her gateway when she is installed; null when she is not. Writes her key into her .env
- * (once), registers her tools in her config when they point elsewhere, and names her gateway in
- * her runtime file so a console server started earlier finds her.
+ * (once) and her SOUL.md (who she is, server/agent-soul.ts), removes the MCP registration an earlier
+ * Artemis left in her config, hands her the owned browser (`cdp`) and names her gateway in her
+ * runtime file so a console server started earlier finds her.
  */
-export async function startAgent(o: { artemisHome: string; mcpScript: string; bun?: string; env?: Record<string, string | undefined> }): Promise<RunningAgent | null> {
+export async function startAgent(o: { artemisHome: string; cdp?: string | null; env?: Record<string, string | undefined> }): Promise<RunningAgent | null> {
   const p = agentPaths(o.artemisHome);
   if (agentState(p) !== 'installed') return null;
   const base = o.env ?? process.env;
@@ -162,13 +185,15 @@ export async function startAgent(o: { artemisHome: string; mcpScript: string; bu
     writeFileSync(p.env, text);
     chmodSync(p.env, 0o600);
   }
-  const herEnv = (port: number) => gatewayEnv(base, { paths: p, port, key });
-  // Her tools: registered with her own CLI (never by hand), only when they point elsewhere.
+  const herEnv = (port: number) => gatewayEnv(base, { paths: p, port, key, cdp: o.cdp });
+  // Who she is: Artemis's words, unless the operator made the file theirs.
+  const soulFile = join(p.home, 'SOUL.md');
+  const soul = soulToWrite(existsSync(soulFile) ? readFileSync(soulFile, 'utf8') : null, artemisSoul({ schema: SESSION_SCHEMA, runtime: p.runtime }));
+  if (soul) writeFileSync(soulFile, soul);
+  // No tools of another program between her and her body or her memory: the old registration goes,
+  // with her own CLI (never by hand).
   const config = existsSync(join(p.home, 'config.yaml')) ? readFileSync(join(p.home, 'config.yaml'), 'utf8') : '';
-  const wanted = mcpRegistration({ bun: o.bun ?? process.execPath, script: o.mcpScript, runtime: p.runtime });
-  if (!wanted.every(([, v]) => config.includes(v.startsWith('[') ? o.mcpScript : v))) {
-    for (const [k, v] of wanted) Bun.spawnSync([p.hermes, 'config', 'set', k, v], { env: herEnv(0), stdout: 'ignore', stderr: 'ignore' });
-  }
+  if (OLD_REGISTRATION.test(config)) Bun.spawnSync([p.hermes, 'mcp', 'remove', 'artemis'], { env: herEnv(0), stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' });
   const port = await freeLoopbackPort();
   const url = `http://127.0.0.1:${port}`;
   const log = Bun.file(p.log);

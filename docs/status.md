@@ -77,13 +77,17 @@ each slice that changes it.
 - App identity: `public/icon.svg` -> `shell/icon.png` (`scripts/icon.ts`) on the Dock, the window
   and the page; dark native title bar. In development the Dock tooltip and app menu still say
   Electron (the binary's bundle name).
-- Her: Artemis's own agent, Hermes Agent (Nous Research, MIT) at a pinned release, baked into the
-  installers (`docs/console.md`, "Agent"). The launcher starts her gateway from her home; P opens her
-  conversation panel, streamed, in her purple; her tools read the session database. Verified end to
-  end on macOS (she answers through her tools in about 10 s). Windows: the installer step and its
-  tests pass in the ARM64 VM; on Windows on ARM she is left out unless `ARTEMIS_AGENT=yes` (Hermes
-  needs Visual Studio Build Tools there); x64 Windows and Linux install her but are not yet seen
-  answering on a real machine.
+- Her: Artemis herself, built on Hermes Agent (Nous Research, MIT) at a pinned release, baked into
+  the installers (`docs/console.md`, "Agent"). The owned browser is her body: the launcher starts
+  her gateway once it is open and hands her its debugging port, so Hermes' own browser tool drives
+  the operator's pages with real input; the session database is her memory, read-only with her own
+  tools (no MCP server in between). Her SOUL.md, written by Artemis at every start, says she is the
+  console itself. P opens her conversation panel, streamed, in her purple. Verified end to end on
+  macOS (she browsed a fixture site and reported from the database in 31 s). Windows: the installer
+  step and its tests pass in the ARM64 VM; on Windows on ARM she is left out unless
+  `ARTEMIS_AGENT=yes` (Hermes needs Visual Studio Build Tools there); x64 Windows and Linux install
+  her but are not yet seen answering on a real machine. Her clicks are still recorded as the
+  operator's (`user`): the `artemis` actor is next.
 
 ## Emulated today
 
@@ -183,7 +187,12 @@ shapes later; the backend never dictates them.
   now; D, her marks and the red glow are her presence.
 - Later, not now: her context window as a lit constellation (the nodes she currently holds), her
   turns as a timeline beside the session, each finding linked to the evidence row in the
-  Interceptor, an 'agent' actor in the session database.
+  Interceptor.
+- Next for her (the maintainer's direction: she IS Artemis): an `artemis` actor in the session
+  database for her own input (the console sees her browser tool calls in her stream and can tell
+  the shell, as the autopilot's acting windows do); her marks and walk on the cosmos driven by what
+  she actually visits instead of the emulated walk; the installers' own SOUL.md step removed (the
+  launcher owns it now; touching install.ps1 needs the Windows VM run before a push).
 
 ## Open questions
 

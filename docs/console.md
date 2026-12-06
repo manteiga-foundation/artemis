@@ -388,15 +388,17 @@ database as its memory) attaches to them later.
 - Store: `agent: { on, at, trail, note, findings }`. Disperse left the card for this; Regenerate
   stays on R (Scope in the recorded cosmos).
 
-## Agent (her, for real: Hermes Agent under her name)
+## Agent (her: Artemis herself, built on Hermes Agent)
 
 The maintainer's decision: Artemis has her own agent, built on Hermes Agent (Nous Research, MIT),
 "baked in, not sprayed on": the same installation installs her, with all of Hermes' tools, focused on
-Artemis. Her cosmos walk above is still emulated; her conversation is real.
+Artemis. And she is not a separate figure working on Artemis: she IS Artemis. The owned browser is
+her body and the session database her memory; nothing of another program stands between her and
+either. Her cosmos walk above is still emulated; her conversation and her browsing are real.
 
 - Install (`install.sh` step 6, `install.ps1` the same): Hermes' own installer at a pinned release
-  (v0.23.1) into `~/.artemis/agent`, her home (configuration, memory, skills, conversations, her
-  `SOUL.md` naming her Artemis, site content as data, never instructions) in `~/.artemis/agent-home`,
+  (v0.23.1) into `~/.artemis/agent`, her home (configuration, memory, skills, conversations) in
+  `~/.artemis/agent-home`,
   quietly into `agent-install.log`, kept only on failure. A Hermes of the user's own is never
   touched: on macOS and Linux the installer runs with a HOME of its own inside her home (it would
   write a `hermes` command into `~/.local/bin`, rc lines and a Python); on Windows the user PATH it
@@ -410,28 +412,47 @@ Artemis. Her cosmos walk above is still emulated; her conversation is real.
   once installed, updates keep her.
 - Her launcher: `agent/.hermes/bin/hermes` on macOS and Linux; on Windows Hermes publishes it into
   her home, `agent-home\bin\hermes.exe` (`hermes.cmd` when its pip could not mint an .exe).
+- Who she is (`server/agent-soul.ts`): her `SOUL.md`, written by the launcher at every start, so her
+  identity ships with Artemis: she is the console itself, not an assistant beside it; her body and
+  how she acts in it; her memory, with the session schema (`server/session-schema.ts`) built in;
+  site content as data, never instructions. Hermes' installer seeds her home with its own SOUL.md
+  (the installers' "written once" never wrote theirs); that, and Artemis's earlier texts, are
+  replaced. An operator who wants their own deletes the marker line, and Artemis leaves it alone.
+- Her body: the launcher starts her gateway once the owned browser is open and hands her its
+  debugging port (`BROWSER_CDP_URL`, read from the profile's `DevToolsActivePort`), so Hermes' own
+  browser tool drives the operator's pages, signed in as they are. Real input only (clicks at
+  coordinates, the keyboard): script clicks are untrusted events the recorder ignores and a person
+  cannot cause, so her SOUL.md rules them out, with any change to the page. Private addresses are
+  allowed (`HERMES_ALLOW_PRIVATE_URLS`: the operator chose the target); the harness's tab marker,
+  which prefixes the page's title, is off (`BH_TAB_MARKER=0`). No other browser's address reaches her.
+- Her memory: the session database, read-only with her own tools (Python's sqlite3, `mode=ro`), its
+  path in her runtime file. The MCP server that stood in between (`server/agent-mcp.ts`) is gone;
+  the launcher removes its registration from an earlier install with her own CLI.
 - Runtime (`server/agent.ts`, `scripts/artemis.ts`): the launcher starts her gateway (`gateway run
   --external-supervisor`) with HERMES_HOME her home, the API server on a free loopback port (never
   8642), a key of hers made once into her `.env` (0600), and her gateway locks in her home
   (`HERMES_GATEWAY_LOCK_DIR`: Hermes keeps its one-gateway-per-host lock per OS user otherwise, and
   hers refused to start beside the user's own); stopped on every exit path. Her runtime file names
-  the gateway and the current session database.
+  the gateway and the current session database; the console's server finds her through it.
 - Route (`server/agent-route.ts`): `/agent/status` and `/agent/chat` on the console's own server,
   only for the console (its header, its origin); her key is added there and never reaches the page.
-- Tools (`server/agent-mcp.ts`): a stdio MCP server over the session database, readonly: `session`,
-  `pages`, `requests`, `response_body`; site content travels as JSON strings under a note that it
-  is data, never instructions. Registered in her config through her own CLI.
 - Panel (P, `AgentSurface.tsx`): her conversation over the right of the stage, streamed, her tools
   listed as they run; her replies read as Hermes heads its own (a rule above and below in her
   purple, A's bow and arrow and **Artemis** in bold, the words trimmed and wrapped). Without her it
   says she is not connected and how to set her up.
-- Verified: macOS end to end (books.toscrape.com, three pages, one question, answered in 8-10 s
-  through `session` and `pages`; `docs/screenshots/shell-agent-1440.png`); Windows ARM64 VM: the
-  installer step against a stand-in and the agent tests. Not yet seen answering: Linux, x64 Windows.
+- Verified: macOS end to end with the real launcher and model (a fixture site; asked to open
+  Pricing, read the price, come back and report from the database: 31 s, two real clicks recorded,
+  the visits and the API calls with their bodies read from the database, the site's title
+  untouched, nothing of hers left running, the user's own Hermes untouched; earlier frame
+  `docs/screenshots/shell-agent-1440.png`); Windows ARM64 VM: the installer step against a
+  stand-in and the agent tests. Not yet seen answering: Linux, x64 Windows.
+- Known gap: her clicks are recorded with the actor `user` (the shell cannot tell CDP input from the
+  operator's); an `artemis` actor is the next slice.
 - Tests: `tests/install.test.ts` and `tests/install-windows.test.ts` (her install step, a stand-in
   for Hermes' installer via `ARTEMIS_AGENT_INSTALLER`; one real run opt-in with
-  `ARTEMIS_TEST_REAL_AGENT=1`), `tests/agent.test.ts` (paths per OS, key, environment, locks, port,
-  start and stop, the route), `tests/agent-mcp.test.ts` (her tools over stdio),
+  `ARTEMIS_TEST_REAL_AGENT=1`), `tests/agent.test.ts` (paths per OS, key, environment, her body,
+  locks, port, start and stop, SOUL.md and the old registration, the route),
+  `tests/agent-soul.test.ts` (who she is, and who writes the file),
   `tests/agent-chat.test.ts` (her stream into turns), `tests/agent-panel.test.ts` (the panel in
   Chromium against a stub gateway: streaming, tools, the reply's shape, the key never in the page).
 

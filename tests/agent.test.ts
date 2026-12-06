@@ -3,7 +3,8 @@ import { mkdtemp, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { agentPaths, agentRootFor, agentState, ensureKey, freeLoopbackPort, gatewayCommand, gatewayEnv, mcpRegistration, startAgent, HERMES_DEFAULT_PORT } from '../server/agent';
+import { agentPaths, agentRootFor, agentState, browserEndpoint, ensureKey, freeLoopbackPort, gatewayCommand, gatewayEnv, startAgent, HERMES_DEFAULT_PORT } from '../server/agent';
+import { SOUL_MARKER } from '../server/agent-soul';
 import { CONSOLE_HEADER, handleAgent, resolveLink, SETUP_HINT } from '../server/agent-route';
 import { removeTree } from './remove-tree';
 
@@ -111,14 +112,28 @@ describe('her gateway: the pure parts', () => {
     expect(agentState(p)).toBe('installed');
   });
 
-  test('her tools are registered in her home’s config as the artemis MCP server, run by this Bun', () => {
+  test('her body: the owned browser through its debugging port; the operator’s target may be private; the site’s title is never marked', () => {
     const p = agentPaths('/u/.artemis');
-    const r = mcpRegistration({ bun: '/b/bun', script: '/app/server/agent-mcp.ts', runtime: p.runtime });
-    expect(r).toEqual([
-      ['mcp_servers.artemis.command', '/b/bun'],
-      ['mcp_servers.artemis.args', JSON.stringify(['run', '/app/server/agent-mcp.ts'])],
-      ['mcp_servers.artemis.env.ARTEMIS_RUNTIME', p.runtime]
-    ]);
+    const base = { HOME: '/u', BROWSER_CDP_URL: 'http://127.0.0.1:9222', BU_CDP_WS: 'ws://elsewhere', BH_TAB_MARKER: '1' };
+    const env = gatewayEnv(base, { paths: p, port: 47123, key: 'k'.repeat(64), cdp: 'http://127.0.0.1:51234' });
+    expect(env).toMatchObject({ BROWSER_CDP_URL: 'http://127.0.0.1:51234', HERMES_ALLOW_PRIVATE_URLS: 'true', BH_TAB_MARKER: '0' });
+    expect(env.BU_CDP_WS).toBeUndefined();
+    // Without the owned browser, no browser of anyone else's: nothing inherited reaches her.
+    const none = gatewayEnv(base, { paths: p, port: 47123, key: 'k'.repeat(64) });
+    expect(none.BROWSER_CDP_URL).toBeUndefined();
+    expect(none.BU_CDP_WS).toBeUndefined();
+    expect(none.HERMES_ALLOW_PRIVATE_URLS).toBeUndefined();
+    expect(none.BH_TAB_MARKER).toBe('0');
+  });
+
+  test('the debugging port, from the DevToolsActivePort file Chromium writes into the profile', async () => {
+    const profile = join(tmp, 'profile');
+    await mkdir(profile, { recursive: true });
+    expect(browserEndpoint(profile)).toBeNull();
+    await writeFile(join(profile, 'DevToolsActivePort'), '51234\n/devtools/browser/0b1c\n');
+    expect(browserEndpoint(profile)).toBe('http://127.0.0.1:51234');
+    await writeFile(join(profile, 'DevToolsActivePort'), 'garbage\n');
+    expect(browserEndpoint(profile)).toBeNull();
   });
 });
 
@@ -131,42 +146,48 @@ describe('her gateway, started and stopped by the launcher', () => {
   });
 
   test('not installed: nothing starts', async () => {
-    expect(await startAgent({ artemisHome: join(tmp, 'nobody'), mcpScript: '/app/server/agent-mcp.ts' })).toBeNull();
+    expect(await startAgent({ artemisHome: join(tmp, 'nobody') })).toBeNull();
   });
 
   // The stand-in launcher is a POSIX shell script; on Windows the real launcher is checked end to
   // end in the VM (her gateway started by the launcher, a question answered, nothing left after Ctrl+C).
-  test.skipIf(process.platform === 'win32')('installed: her own launcher runs the gateway from her home on a free port with her key, her tools registered once; stop ends it and forgets her runtime', async () => {
+  test.skipIf(process.platform === 'win32')('installed: her own launcher runs the gateway from her home on a free port with her key and the owned browser as her body; her SOUL.md is Artemis’s; the old MCP registration is removed once; stop ends it and forgets her runtime', async () => {
     const root = join(tmp, 'started');
     const p = agentPaths(root);
     await mkdir(dirname(p.hermes), { recursive: true });
     await mkdir(p.home, { recursive: true });
     await writeFile(p.env, 'OPENROUTER_API_KEY=sk-test\n');
-    // Her launcher, standing in: `config set` is recorded; `gateway run` serves /health on her port
-    // and writes down the environment it was given.
+    // Hermes' installer seeds its own SOUL.md; an earlier Artemis registered her tools as an MCP server.
+    await writeFile(join(p.home, 'SOUL.md'), 'You are Hermes Agent, built by Nous Research.\n');
+    await writeFile(join(p.home, 'config.yaml'), 'model:\n  default: x\nmcp_servers:\n  artemis:\n    command: /b/bun\n    args:\n    - run\n    - /app/server/agent-mcp.ts\n');
+    // Her launcher, standing in: `config` and `mcp` calls are recorded (`mcp remove` drops the
+    // registration the way Hermes does); `gateway run` serves /health on her port and writes down
+    // the environment it was given.
     const fake = `#!/bin/sh
-if [ "$1" = config ]; then printf '%s\\n' "$*" >> "$HERMES_HOME/config-calls"; printf 'mcp_servers: %s\\n' "$*" >> "$HERMES_HOME/config.yaml"; exit 0; fi
-exec "${process.execPath}" -e 'const fs=require("fs");fs.writeFileSync(process.env.HERMES_HOME+"/gateway-env.json",JSON.stringify({args:process.argv.slice(1),HERMES_HOME:process.env.HERMES_HOME,PORT:process.env.API_SERVER_PORT,HOST:process.env.API_SERVER_HOST,KEY:process.env.API_SERVER_KEY,NAME:process.env.API_SERVER_MODEL_NAME,ENABLED:process.env.API_SERVER_ENABLED}));Bun.serve({hostname:"127.0.0.1",port:Number(process.env.API_SERVER_PORT),fetch:()=>Response.json({status:"ok"})});' "$@"
+if [ "$1" = config ] || [ "$1" = mcp ]; then printf '%s\\n' "$*" >> "$HERMES_HOME/config-calls"; fi
+if [ "$1" = mcp ] && [ "$2" = remove ]; then printf 'model:\\n  default: x\\n' > "$HERMES_HOME/config.yaml"; fi
+if [ "$1" = config ] || [ "$1" = mcp ]; then exit 0; fi
+exec "${process.execPath}" -e 'const fs=require("fs");fs.writeFileSync(process.env.HERMES_HOME+"/gateway-env.json",JSON.stringify({args:process.argv.slice(1),HERMES_HOME:process.env.HERMES_HOME,PORT:process.env.API_SERVER_PORT,HOST:process.env.API_SERVER_HOST,KEY:process.env.API_SERVER_KEY,NAME:process.env.API_SERVER_MODEL_NAME,ENABLED:process.env.API_SERVER_ENABLED,CDP:process.env.BROWSER_CDP_URL,PRIVATE:process.env.HERMES_ALLOW_PRIVATE_URLS,MARKER:process.env.BH_TAB_MARKER}));Bun.serve({hostname:"127.0.0.1",port:Number(process.env.API_SERVER_PORT),fetch:()=>Response.json({status:"ok"})});' "$@"
 `;
     await writeFile(p.hermes, fake, { mode: 0o755 });
-    const her = await startAgent({ artemisHome: root, mcpScript: '/app/server/agent-mcp.ts', bun: '/b/bun', env: { PATH: process.env.PATH, HOME: process.env.HOME } });
+    const her = await startAgent({ artemisHome: root, cdp: 'http://127.0.0.1:51234', env: { PATH: process.env.PATH, HOME: process.env.HOME } });
     expect(her).not.toBeNull();
     try {
       expect(await her!.ready).toBe(true);
       expect(her!.port).not.toBe(HERMES_DEFAULT_PORT);
       const seen = JSON.parse(await Bun.file(join(p.home, 'gateway-env.json')).text());
-      expect(seen).toEqual({ args: expect.any(Array), HERMES_HOME: p.home, PORT: String(her!.port), HOST: '127.0.0.1', KEY: her!.key, NAME: 'artemis', ENABLED: 'true' });
+      expect(seen).toEqual({ args: expect.any(Array), HERMES_HOME: p.home, PORT: String(her!.port), HOST: '127.0.0.1', KEY: her!.key, NAME: 'artemis', ENABLED: 'true', CDP: 'http://127.0.0.1:51234', PRIVATE: 'true', MARKER: '0' });
       // Her key is in her .env (owner-only), beside what was there.
       const envText = await Bun.file(p.env).text();
       expect(envText).toContain('OPENROUTER_API_KEY=sk-test');
       expect(envText).toContain(`API_SERVER_KEY=${her!.key}`);
       expect((statSync(p.env).mode & 0o777).toString(8)).toBe('600');
-      // Her tools, registered with her own CLI.
-      expect((await Bun.file(join(p.home, 'config-calls')).text()).trim().split('\n')).toEqual([
-        'config set mcp_servers.artemis.command /b/bun',
-        `config set mcp_servers.artemis.args ${JSON.stringify(['run', '/app/server/agent-mcp.ts'])}`,
-        `config set mcp_servers.artemis.env.ARTEMIS_RUNTIME ${p.runtime}`
-      ]);
+      // Who she is: Artemis's words, not Hermes' seed.
+      const soul = await Bun.file(join(p.home, 'SOUL.md')).text();
+      expect(soul.startsWith(SOUL_MARKER)).toBe(true);
+      expect(soul).toContain(p.runtime);
+      // No tools of another program: the old registration removed with her own CLI.
+      expect((await Bun.file(join(p.home, 'config-calls')).text()).trim().split('\n')).toEqual(['mcp remove artemis']);
       // The runtime file names her gateway, and the session once there is one.
       expect(JSON.parse(await Bun.file(p.runtime).text())).toMatchObject({ url: her!.url });
       her!.session('/s/shop.sqlite');
@@ -176,10 +197,12 @@ exec "${process.execPath}" -e 'const fs=require("fs");fs.writeFileSync(process.e
     }
     expect(existsSync(p.runtime)).toBe(false);
     expect(await fetch(`${her!.url}/health`).then(() => 'up').catch(() => 'down')).toBe('down');
-    // A second start finds her tools registered: no second registration.
-    const again = await startAgent({ artemisHome: root, mcpScript: '/app/server/agent-mcp.ts', bun: '/b/bun', env: { PATH: process.env.PATH, HOME: process.env.HOME } });
+    // A second start: nothing left to remove, and the operator's own SOUL.md is kept.
+    await writeFile(join(p.home, 'SOUL.md'), '# Artemis, as the operator wrote her\n');
+    const again = await startAgent({ artemisHome: root, cdp: 'http://127.0.0.1:51234', env: { PATH: process.env.PATH, HOME: process.env.HOME } });
     await again!.stop();
-    expect((await Bun.file(join(p.home, 'config-calls')).text()).trim().split('\n')).toHaveLength(3);
+    expect((await Bun.file(join(p.home, 'config-calls')).text()).trim().split('\n')).toHaveLength(1);
+    expect(await Bun.file(join(p.home, 'SOUL.md')).text()).toBe('# Artemis, as the operator wrote her\n');
   }, 30000);
 });
 

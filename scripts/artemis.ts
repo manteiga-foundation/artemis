@@ -19,7 +19,7 @@ import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { launchShell } from '../server/shell';
-import { agentPaths, agentRootFor, startAgent } from '../server/agent';
+import { agentPaths, agentRootFor, browserEndpoint, startAgent } from '../server/agent';
 import { sandboxNotice, softwareGlNotice } from '../server/platform';
 import { autopilotNotices, certificateNotice, consoleServerCommand, helpText, LEVELS, parseArtemisArgs, settleSpeeds, usage, type Level } from '../server/cli';
 import { colorMode, notice, welcome, type NoticeKind } from '../server/terminal';
@@ -51,28 +51,6 @@ const say = (kind: NoticeKind, text: string) => console.log(notice(kind, text, {
 console.log(welcome({ version, consoleUrl: appUrl, website: args.website, autopilot: args.autopilot, profile, sessions: sessionsDir }, { mode, columns: process.stdout.columns ?? 100 }));
 
 const up = () => fetch(appUrl).then((r) => r.ok).catch(() => false);
-
-// Her: Artemis's own agent (Hermes Agent by Nous Research, installed by install.sh into
-// ~/.artemis/agent). Her gateway starts from her own home on a free loopback port with her own key,
-// before the console's server so it knows where she is; the key stays on this side. Without her
-// (not installed, or ARTEMIS_AGENT=no) Artemis runs as before and P says she is not connected.
-const agentRoot = agentRootFor(process.env);
-const agent = agentRoot
-  ? await startAgent({ artemisHome: agentRoot, mcpScript: fileURLToPath(new URL('../server/agent-mcp.ts', import.meta.url)) }).catch((e: Error) => {
-      say('warn', `Artemis's agent did not start: ${e.message}`);
-      return null;
-    })
-  : null;
-if (agent) {
-  process.env.ARTEMIS_AGENT_URL = agent.url;
-  process.env.ARTEMIS_AGENT_KEY = agent.key;
-  process.on('exit', () => agent.kill());
-  void agent.ready.then((ok) =>
-    ok
-      ? say('agent', `Artemis's agent (built on Hermes Agent by Nous Research) is ready: P in the console`)
-      : say('warn', `Artemis's agent did not answer: see ${agentPaths(agentRoot!).log}`)
-  );
-}
 
 let vite: ReturnType<typeof Bun.spawn> | null = null;
 if (!(await up())) {
@@ -106,6 +84,30 @@ if (process.platform === 'linux') {
   if (gl) say(gl.kind, gl.text);
 }
 for (const db of shell.recovered) say('recovered', `Videos of an interrupted session put back beside ${db}`);
+
+// Her: Artemis's own agent (Hermes Agent by Nous Research, installed by install.sh into
+// ~/.artemis/agent). The owned browser is her body: her gateway starts once it is open, from her own
+// home on a free loopback port with her own key, attached to the browser through its debugging port.
+// The console's server finds her through her runtime file; the key stays on this side. Without her
+// (not installed, or ARTEMIS_AGENT=no) Artemis runs as before and P says she is not connected.
+const agentRoot = agentRootFor(process.env);
+const agent = agentRoot
+  ? await startAgent({ artemisHome: agentRoot, cdp: browserEndpoint(profile) }).catch((e: Error) => {
+      say('warn', `Artemis's agent did not start: ${e.message}`);
+      return null;
+    })
+  : null;
+if (agent) {
+  process.on('exit', () => agent.kill());
+  void agent.ready.then((ok) =>
+    ok
+      ? say('agent', `Artemis's agent (built on Hermes Agent by Nous Research) is ready: P in the console`)
+      : say('warn', `Artemis's agent did not answer: see ${agentPaths(agentRoot!).log}`)
+  );
+  // A session the recorder opened while she was starting.
+  const open = shell.recorder?.path();
+  if (open) agent.session(open);
+}
 
 // The session's files, the moment they exist. Labels share one width, so every path in the run
 // starts in the same column.

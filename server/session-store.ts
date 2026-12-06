@@ -5,6 +5,7 @@
 import { Database } from 'bun:sqlite';
 import { inScope, scopeHostOf } from '../src/scope';
 import type { SiteEvent } from '../src/site-events';
+import { SESSION_SCHEMA } from './session-schema';
 
 export type Actor = 'user' | 'autopilot';
 export type ActionKind = 'click' | 'submit' | 'input';
@@ -103,84 +104,7 @@ export const isSensitiveHeader = (name: string): boolean => SENSITIVE_HEADERS.ha
 
 // The review scope is shared with the console (src/scope.ts), so both draw the same line.
 export { inScope, scopeHostOf };
-
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS sessions (
-  id INTEGER PRIMARY KEY,
-  target TEXT NOT NULL,
-  scope_host TEXT NOT NULL,
-  started_at INTEGER NOT NULL,
-  ended_at INTEGER,
-  schema_version INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS visits (
-  id INTEGER PRIMARY KEY,
-  t_start INTEGER NOT NULL,
-  url TEXT NOT NULL,
-  kind TEXT NOT NULL,
-  title TEXT,
-  status INTEGER,
-  via_action_id INTEGER
-);
-CREATE TABLE IF NOT EXISTS actions (
-  id INTEGER PRIMARY KEY,
-  visit_id INTEGER,
-  t INTEGER NOT NULL,
-  actor TEXT NOT NULL,
-  kind TEXT NOT NULL,
-  page_url TEXT,
-  tag TEXT,
-  role TEXT,
-  name TEXT,
-  selector TEXT,
-  href TEXT,
-  field_name TEXT,
-  field_type TEXT,
-  value TEXT,
-  sensitive INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS requests (
-  id INTEGER PRIMARY KEY,
-  visit_id INTEGER,
-  action_id INTEGER,
-  t_start INTEGER NOT NULL,
-  t_end INTEGER,
-  method TEXT NOT NULL,
-  url TEXT NOT NULL,
-  host TEXT NOT NULL,
-  resource_type TEXT NOT NULL,
-  is_navigation INTEGER NOT NULL,
-  main_document INTEGER NOT NULL DEFAULT 0,
-  frame_url TEXT,
-  redirected_from INTEGER,
-  req_headers TEXT,
-  req_body_hash TEXT,
-  status INTEGER,
-  mime TEXT,
-  res_headers TEXT,
-  res_body_hash TEXT,
-  res_body_size INTEGER,
-  res_body_note TEXT,
-  timing TEXT,
-  failure TEXT,
-  status_text TEXT,
-  http_version TEXT,
-  sizes TEXT
-);
-CREATE TABLE IF NOT EXISTS bodies (
-  hash TEXT PRIMARY KEY,
-  size INTEGER NOT NULL,
-  data BLOB NOT NULL
-);
-CREATE TABLE IF NOT EXISTS artifacts (
-  kind TEXT NOT NULL,
-  file TEXT NOT NULL,
-  started_at INTEGER
-);
-CREATE INDEX IF NOT EXISTS visits_t ON visits (t_start);
-CREATE INDEX IF NOT EXISTS actions_visit_t ON actions (visit_id, t);
-CREATE INDEX IF NOT EXISTS requests_visit_t ON requests (visit_id, t_start);
-`;
+export { SESSION_SCHEMA };
 
 /** 2: requests keep the status text, HTTP version and wire sizes (the HAR needs them). */
 const SCHEMA_VERSION = 2;
@@ -208,7 +132,7 @@ export interface Artifact {
 export function addArtifacts(path: string, artifacts: Artifact[]): void {
   const db = new Database(path);
   try {
-    db.exec(SCHEMA);
+    db.exec(SESSION_SCHEMA);
     const insert = db.query('INSERT INTO artifacts (kind, file, started_at) VALUES (?, ?, ?)');
     for (const a of artifacts) insert.run(a.kind, a.file, a.startedAt);
   } finally {
@@ -245,7 +169,7 @@ export interface SessionStore {
 export function openSessionStore(path: string, o: { target: string; startedAt: number }): SessionStore {
   const db = new Database(path, { create: true });
   if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
-  db.exec(SCHEMA);
+  db.exec(SESSION_SCHEMA);
   const scopeHost = scopeHostOf(o.target);
   if (!db.query('SELECT 1 FROM sessions').get()) {
     db.query('INSERT INTO sessions (target, scope_host, started_at, schema_version) VALUES (?, ?, ?, ?)').run(o.target, scopeHost, o.startedAt, SCHEMA_VERSION);
