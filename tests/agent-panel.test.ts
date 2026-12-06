@@ -37,6 +37,12 @@ const gateway = Bun.serve({
           send(`event: hermes.tool.progress\ndata: ${JSON.stringify({ tool: 'execute_code', label: 'pages', toolCallId: 'c1', status: 'running' })}\n\n`);
           await Bun.sleep(250);
           send(`event: hermes.tool.progress\ndata: ${JSON.stringify({ tool: 'execute_code', toolCallId: 'c1', status: 'completed' })}\n\n`);
+          // A stream that stops without its end, as when the connection drops mid-answer.
+          if (asked.at(-1)!.body.messages.at(-1)!.content.includes('cut')) {
+            send(`data: ${JSON.stringify({ choices: [{ delta: { content: 'The pages' } }] })}\n\n`);
+            c.close();
+            return;
+          }
           for (const part of reply) {
             await Bun.sleep(120);
             send(`data: ${JSON.stringify({ choices: [{ delta: { content: part } }] })}\n\n`);
@@ -409,3 +415,66 @@ test('her connection is set in the configuration view: what is saved shows witho
     await removeTree(home);
   }
 }, 40000);
+
+test('an answer cut off before its end says so; the conversation survives a reload of the console, and an answer the reload interrupted says that', async () => {
+  up = true;
+  const { page, errors } = await engaged();
+  try {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('p');
+    const panel = page.getByRole('dialog', { name: 'Artemis' });
+    const field = panel.getByRole('textbox', { name: 'Ask Artemis' });
+    await page.waitForFunction(() => !(document.querySelector('.agent-input textarea') as HTMLTextAreaElement | null)?.disabled);
+    await field.fill('cut this one short');
+    await page.keyboard.press('Enter');
+    await panel.locator('.agent-error', { hasText: 'cut off' }).waitFor({ state: 'visible', timeout: 10000 });
+    expect(await panel.locator('.agent-words').last().textContent()).toBe('The pages');
+    // A whole answer, then the console reloads (as the dev server does on an edit): all of it is back.
+    await field.fill('Which pages are there?');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => { const t = (window as any).__artemis().agentTurns; return t.length === 4 && !t[3].pending; }, null, { timeout: 15000 });
+    await page.reload();
+    await panel.waitFor({ state: 'visible', timeout: 15000 });
+    await page.waitForFunction(() => (window as any).__artemis().agentTurns.length === 4);
+    expect(await panel.locator('.agent-turn.is-operator').allTextContents()).toEqual(['cut this one short', 'Which pages are there?']);
+    expect(await panel.locator('.agent-words').count()).toBe(2);
+    // Reloaded mid-answer: the turn says what happened instead of staying empty.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.waitForFunction(() => !(document.querySelector('.agent-input textarea') as HTMLTextAreaElement | null)?.disabled);
+    await field.fill('Which pages again?');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => (window as any).__artemis().agentTurns.at(-1).tools.length > 0);
+    await page.reload();
+    await panel.waitFor({ state: 'visible', timeout: 15000 });
+    await panel.locator('.agent-error', { hasText: 'reloaded' }).waitFor({ state: 'visible', timeout: 10000 });
+    expect(await page.evaluate<boolean>('window.__artemis().agentTurns.some((t) => t.pending)')).toBe(false);
+    expect(errors).toEqual([]);
+  } finally {
+    await page.context().close();
+  }
+}, 60000);
+
+test('Escape closes her panel and stands her down, from her field as from anywhere', async () => {
+  up = true;
+  const { page, errors } = await engaged();
+  try {
+    const panel = page.getByRole('dialog', { name: 'Artemis' });
+    const state = () => page.evaluate(() => ({ open: (window as any).__artemis().agentPanelOpen, on: (window as any).__artemis().agent.on }));
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('p');
+    await panel.waitFor({ state: 'visible' });
+    await panel.getByRole('textbox', { name: 'Ask Artemis' }).focus();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !(window as any).__artemis().agentPanelOpen);
+    expect(await state()).toEqual({ open: false, on: false });
+    await page.keyboard.press('p');
+    await panel.waitFor({ state: 'visible' });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !(window as any).__artemis().agentPanelOpen);
+    expect(await state()).toEqual({ open: false, on: false });
+    expect(errors).toEqual([]);
+  } finally {
+    await page.context().close();
+  }
+}, 30000);

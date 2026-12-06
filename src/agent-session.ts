@@ -33,6 +33,8 @@ export function closeAgentPanel(): void {
   say('Artemis stood down.');
 }
 
+export const CUT_OFF = 'Her answer was cut off before it ended: the connection to her dropped. Ask again.';
+
 /** The answer being streamed, and which conversation it belongs to: a reset stops it and starts a new one. */
 let inflight: AbortController | null = null;
 let conversation = 0;
@@ -79,14 +81,17 @@ export async function askAgent(question: string): Promise<void> {
     const reader = r.body.getReader();
     const decoder = new TextDecoder();
     let rest = '';
+    let ended = false;
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
       const parsed = parseSse(rest + decoder.decode(value, { stream: true }));
       rest = parsed.rest;
+      if (parsed.events.some((e) => e.type === 'done')) ended = true;
       if (parsed.events.length) update((t) => parsed.events.reduce(applyEvent, t));
     }
-    update((t) => (t.pending ? applyEvent(t, { type: 'done' }) : t));
+    // A stream that stopped without its end (the connection dropped mid-answer) says so.
+    update((t) => (!t.pending ? t : ended ? applyEvent(t, { type: 'done' }) : applyEvent(t, { type: 'error', message: CUT_OFF })));
   } catch (e) {
     if (!abort.signal.aborted) update((t) => applyEvent(t, { type: 'error', message: (e as Error).message }));
   } finally {

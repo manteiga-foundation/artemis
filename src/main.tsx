@@ -8,7 +8,9 @@ import '@fontsource/jetbrains-mono/500.css';
 import './styles.css';
 import { App } from './App';
 import { DebugPage } from './debug/DebugPage';
-import { getState } from './store';
+import { getState, setState, subscribe } from './store';
+import { readConversation, writeConversation } from './agent-memory';
+import { openAgentPanel } from './agent-session';
 import { readResume } from './resume';
 import { engageConsole } from './session';
 import { inShell } from './shell';
@@ -32,6 +34,19 @@ if (!isDebug) {
   // A reload (right-click Reload, Cmd+R) comes back engaged on the website under review.
   const resume = readResume(sessionStorage);
   if (resume) engageConsole(resume.targetUrl, { resume: true });
+  // Her conversation comes back too, and is kept as it changes (src/agent-memory.ts).
+  const kept = resume ? readConversation(sessionStorage) : null;
+  if (kept) {
+    setState({ agentTurns: kept.turns });
+    if (kept.open) openAgentPanel();
+  }
+  let last = getState();
+  subscribe(() => {
+    const s = getState();
+    if (s.agentTurns === last.agentTurns && s.agentPanelOpen === last.agentPanelOpen) return;
+    last = s;
+    writeConversation(sessionStorage, { turns: s.agentTurns, open: s.agentPanelOpen });
+  });
 }
 
 // Arwes does not support React strict mode, so the app is mounted without <StrictMode>.

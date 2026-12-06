@@ -11,6 +11,7 @@ import { AutopilotGlow } from './components/AutopilotGlow';
 import { pageLoadSignal } from './page-load';
 import { commandByKey, stripByKey } from './commands';
 import { controller } from './graph/controller';
+import { closeAgentPanel } from './agent-session';
 import { getState, setState, useStore } from './store';
 import { SfxBridge, bleepsSettings, useSfx } from './sfx';
 import { paletteStyle } from './views';
@@ -65,6 +66,13 @@ function Hotkeys() {
         play('click');
         return true;
       }
+      // Her panel: Escape does what P again does, closes it and stands her down.
+      if (k === 'Escape' && s.agentPanelOpen) {
+        if (s.agent.on) controller.agent();
+        closeAgentPanel();
+        play('click');
+        return true;
+      }
       const cmd = commandByKey(s.view, k, s.recorded, s.settingsOpen);
       if (cmd) {
         runCommand(cmd, play);
@@ -113,7 +121,8 @@ function Hotkeys() {
       // Text fields keep their keys; a checkbox or a button does not (hotkeys still work there).
       const t = e.target as HTMLElement | null;
       const textEntry = t && ((t.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'range'].includes((t as HTMLInputElement).type)) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
-      if (textEntry) return;
+      // Her field keeps its keys too, except Escape, which closes her panel.
+      if (textEntry && !(e.key === 'Escape' && t.closest('.agent-surface'))) return;
       if (dispatch(e.key)) e.preventDefault();
     };
 
