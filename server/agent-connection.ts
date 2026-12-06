@@ -21,10 +21,16 @@ export interface ProviderSpec {
   defaultBaseUrl?: string;
   /** Local servers answer without one. */
   keyOptional?: boolean;
+  /** Saved as this Hermes provider (default: the id): a named OpenAI-compatible service is `custom`. */
+  hermes?: string;
+  /** A named service's own address, always saved with it. */
+  fixedBaseUrl?: string;
 }
 
 /** The providers the console offers, in its order. Hermes knows more; these cover the cases people have. */
 export const PROVIDERS: readonly ProviderSpec[] = [
+  // OrcaRouter: one key for many vendors' models, OpenAI-compatible at its own address.
+  { id: 'orcarouter', label: 'OrcaRouter', keyEnv: 'OPENAI_API_KEY', baseUrl: 'none', hermes: 'custom', fixedBaseUrl: 'https://api.orcarouter.ai/v1' },
   { id: 'anthropic', label: 'Anthropic', keyEnv: 'ANTHROPIC_API_KEY', baseUrl: 'none' },
   { id: 'openrouter', label: 'OpenRouter', keyEnv: 'OPENROUTER_API_KEY', baseUrl: 'none' },
   { id: 'nous-api', label: 'Nous Portal', keyEnv: 'NOUS_API_KEY', baseUrl: 'none' },
@@ -71,12 +77,20 @@ function modelBlock(config: string): Record<string, string> {
 
 const envValue = (env: string, name: string): string => new RegExp(`^${name}=(.*)$`, 'm').exec(env)?.[1]?.trim().replace(/^(['"])(.*)\1$/, '$2') ?? '';
 
+const trimUrl = (u: string) => u.trim().replace(/\/+$/, '');
+
 export function readConnection(config: string, env: string): Connection {
   const m = modelBlock(config);
-  const provider = m.provider ?? '';
+  const saved = trimUrl(m.base_url ?? '');
+  // A named service saved as an endpoint reads back by its address.
+  const named = PROVIDERS.find((p) => p.fixedBaseUrl && (p.hermes ?? p.id) === m.provider && trimUrl(p.fixedBaseUrl) === saved);
+  const provider = named?.id ?? m.provider ?? '';
   const spec = providerOf(provider);
   const baseUrl = m.base_url || (spec?.baseUrl === 'optional' ? (spec.defaultBaseUrl ?? '') : '');
-  return { provider, model: m.default || m.model || '', baseUrl, keySaved: !!spec && envValue(env, spec.keyEnv) !== '' };
+  let keySaved = !!spec && envValue(env, spec.keyEnv) !== '';
+  // An endpoint's key is that endpoint's only when it was saved with its address.
+  if (keySaved && spec?.keyEnv === 'OPENAI_API_KEY') keySaved = trimUrl(envValue(env, 'OPENAI_BASE_URL')) === trimUrl(baseUrl);
+  return { provider, model: m.default || m.model || '', baseUrl, keySaved };
 }
 
 export function validateConnection(input: Partial<ConnectionInput>): { ok: boolean; error?: string; value?: ConnectionInput } {
@@ -85,7 +99,8 @@ export function validateConnection(input: Partial<ConnectionInput>): { ok: boole
   const model = String(input.model ?? '').trim();
   if (!model || /\s/.test(model)) return { ok: false, error: 'the model is one name, for example claude-opus-5-5' };
   let baseUrl = String(input.baseUrl ?? '').trim().replace(/\/+$/, '');
-  if (spec.baseUrl === 'none') baseUrl = '';
+  if (spec.fixedBaseUrl) baseUrl = spec.fixedBaseUrl;
+  else if (spec.baseUrl === 'none') baseUrl = '';
   else if (baseUrl && !/^https?:\/\/[^\s/]+/i.test(baseUrl)) return { ok: false, error: 'the endpoint is an http(s) address' };
   else if (spec.baseUrl === 'required' && !baseUrl) return { ok: false, error: `${spec.label} needs its endpoint address` };
   const apiKey = String(input.apiKey ?? '').trim();
@@ -95,7 +110,7 @@ export function validateConnection(input: Partial<ConnectionInput>): { ok: boole
 
 /** `hermes config set` pairs for the connection. */
 export const connectionCommands = (c: ConnectionInput): [string, string][] => [
-  ['model.provider', c.provider],
+  ['model.provider', providerOf(c.provider)?.hermes ?? c.provider],
   ['model.default', c.model],
   ['model.base_url', c.baseUrl]
 ];
@@ -113,7 +128,7 @@ export function envWithConnection(env: string, c: ConnectionInput): string {
   const spec = providerOf(c.provider);
   if (!spec || !c.apiKey) return env;
   let out = setEnvLine(env, spec.keyEnv, c.apiKey);
-  if (spec.id === 'custom') out = setEnvLine(out, 'OPENAI_BASE_URL', c.baseUrl);
+  if (spec.keyEnv === 'OPENAI_API_KEY') out = setEnvLine(out, 'OPENAI_BASE_URL', c.baseUrl);
   return out;
 }
 

@@ -5,6 +5,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { AGENT_MODEL, type AgentPaths, type AgentState } from './agent';
 import { PROVIDERS, applyConnection, connectionReport, validateConnection, type ConnectionInput } from './agent-connection';
+import { listModels, type ModelList } from './agent-models';
+
+// What each provider listed, for five minutes: the dropdown opens often, catalogs change rarely.
+const listed = new Map<string, { at: number; list: ModelList }>();
 
 export const CONSOLE_HEADER = 'x-artemis-console';
 export const SETUP_HINT = 'Install her with Artemis: curl -fsSL https://artemis.n30.ai/install.sh | sh (her home is ~/.artemis/agent-home), then start Artemis with the artemis command.';
@@ -44,7 +48,7 @@ const fromConsole = (req: Request): boolean => {
 /** Answers /agent/* requests; null for anything else. */
 export async function handleAgent(
   req: Request,
-  o: { link: AgentLink | null; state: AgentState; paths?: AgentPaths; applyConnection?: (p: AgentPaths, c: ConnectionInput) => Promise<{ ok: boolean; error?: string }> },
+  o: { link: AgentLink | null; state: AgentState; paths?: AgentPaths; applyConnection?: (p: AgentPaths, c: ConnectionInput) => Promise<{ ok: boolean; error?: string }>; listModels?: typeof listModels },
   fetchImpl: typeof fetch = fetch
 ): Promise<Response | null> {
   const path = new URL(req.url).pathname;
@@ -53,6 +57,17 @@ export async function handleAgent(
 
   // Her connection to a model (server/agent-connection.ts): read without its key, saved from the
   // configuration view.
+  // The models a provider offers, for the dropdown (server/agent-models.ts).
+  if (path === '/agent/models' && o.paths && req.method === 'GET') {
+    const q = new URL(req.url).searchParams;
+    const ask = { provider: q.get('provider') ?? '', baseUrl: q.get('baseUrl') ?? '' };
+    const id = `${ask.provider} ${ask.baseUrl}`;
+    const hit = listed.get(id);
+    if (hit && hit.list.live && Date.now() - hit.at < 300_000) return json(hit.list);
+    const list = await (o.listModels ?? listModels)(o.paths, ask, { vendorBase: process.env.ARTEMIS_MODEL_VENDOR_BASE || undefined });
+    listed.set(id, { at: Date.now(), list });
+    return json(list);
+  }
   if (path === '/agent/connection' && o.paths) {
     if (o.state !== 'installed') return json({ installed: false, providers: PROVIDERS, connection: null, setup: SETUP_HINT });
     if (req.method === 'GET') return json({ installed: true, ...connectionReport(o.paths) });

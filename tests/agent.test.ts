@@ -336,4 +336,17 @@ describe('the console’s route to her: the key stays on the Bun side', () => {
     const none = (await handleAgent(consoleReq('/agent/connection'), { link: null, state: 'not-installed', paths: agentPaths(join(tmp, 'nobody-here')) }))!;
     expect(await none.json()).toMatchObject({ installed: false, connection: null, setup: SETUP_HINT });
   });
+
+  test('the models a provider offers come through the route, asked once and kept a while; only the console may ask', async () => {
+    const p = agentPaths(join(tmp, 'listing'));
+    let asked = 0;
+    const list = async (_p: unknown, q: { provider: string; baseUrl: string }) => (asked++, { models: [`${q.provider}-model`], live: true });
+    const o = { link: link(), state: 'installed' as const, paths: p, listModels: list };
+    const r = (await handleAgent(consoleReq('/agent/models?provider=orcarouter&baseUrl='), o))!;
+    expect(await r.json()).toEqual({ models: ['orcarouter-model'], live: true });
+    await handleAgent(consoleReq('/agent/models?provider=orcarouter&baseUrl='), o);
+    expect(asked).toBe(1);
+    const site = consoleReq('/agent/models?provider=orcarouter', { headers: { origin: 'https://shop.example' } });
+    expect((await handleAgent(site, o))!.status).toBe(403);
+  });
 });

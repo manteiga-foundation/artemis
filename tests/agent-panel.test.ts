@@ -26,6 +26,9 @@ const gateway = Bun.serve({
   port: 0,
   async fetch(req) {
     const path = new URL(req.url).pathname;
+    // Model lists: a vendor (every vendor points here in tests) and an endpoint's own /models.
+    if (path === '/vendor/anthropic/models') return Response.json({ data: [{ id: 'claude-opus-5-5' }, { id: 'claude-haiku-5' }] });
+    if (path === '/v1/models') return Response.json({ data: [{ id: 'qwen3' }, { id: 'llama4' }] });
     if (path === '/health') return up ? Response.json({ status: 'ok' }) : new Response('down', { status: 503 });
     if (path === '/v1/chat/completions') {
       asked.push({ auth: req.headers.get('authorization'), body: (await req.json()) as (typeof asked)[number]['body'] });
@@ -69,7 +72,7 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'artemis-panel-'));
   vite = Bun.spawn(consoleServerCommand(process.execPath, port, join(import.meta.dir, '..')), {
     cwd: join(import.meta.dir, '..'),
-    env: { ...process.env, ARTEMIS_AGENT_ROOT: root, ARTEMIS_AGENT_URL: `http://127.0.0.1:${gateway.port}`, ARTEMIS_AGENT_KEY: KEY },
+    env: { ...process.env, ARTEMIS_AGENT_ROOT: root, ARTEMIS_AGENT_URL: `http://127.0.0.1:${gateway.port}`, ARTEMIS_AGENT_KEY: KEY, ARTEMIS_MODEL_VENDOR_BASE: `http://127.0.0.1:${gateway.port}/vendor` },
     stdout: 'ignore',
     stderr: 'ignore'
   });
@@ -369,11 +372,17 @@ test('her connection is set in the configuration view: what is saved shows witho
     await settings.waitFor({ state: 'visible' });
     await settings.getByRole('button', { name: 'LLM connections' }).click();
     const provider = settings.getByRole('combobox', { name: 'Provider' });
-    const model = settings.getByRole('textbox', { name: 'Model' });
+    const model = settings.getByRole('combobox', { name: 'Model', exact: true });
+    const modelName = settings.getByRole('textbox', { name: 'Model name' });
+    const options = () => model.locator('option').allTextContents();
     const endpoint = settings.getByRole('textbox', { name: 'Endpoint' });
     const key = settings.getByLabel('API key');
     await page.waitForFunction(() => (document.querySelector('#conn-provider') as HTMLSelectElement | null)?.value === 'anthropic');
+    // The provider's models in a dropdown, its saved model chosen, Other at the end.
+    await page.waitForFunction(() => [...document.querySelectorAll('#conn-model option')].some((o) => o.textContent === 'claude-haiku-5'));
     expect(await model.inputValue()).toBe('claude-opus-5-5');
+    expect(await options()).toEqual(['claude-opus-5-5', 'claude-haiku-5', 'Other…']);
+    expect(await modelName.count()).toBe(0);
     expect(await endpoint.isDisabled()).toBe(true);
     expect(await key.inputValue()).toBe('');
     expect(await key.getAttribute('placeholder')).toContain('Saved');
@@ -381,11 +390,18 @@ test('her connection is set in the configuration view: what is saved shows witho
     // A local OpenAI-compatible server: typing (V, A, S among the letters) moves nothing.
     await provider.selectOption('custom');
     expect(await endpoint.isDisabled()).toBe(false);
-    await model.fill('');
-    await model.pressSequentially('vasq');
+    await endpoint.fill(`http://127.0.0.1:${gateway.port}/v1`);
+    await page.waitForFunction(() => [...document.querySelectorAll('#conn-model option')].some((o) => o.textContent === 'qwen3'));
+    await model.selectOption('qwen3');
+    expect(await page.evaluate<string>('window.__artemis().agentConnectionDraft.model')).toBe('qwen3');
+    // A model the list does not have: Other, then its name typed.
+    await model.selectOption({ label: 'Other…' });
+    await modelName.waitFor({ state: 'visible' });
+    await modelName.fill('');
+    await modelName.pressSequentially('vasq');
     expect(await page.evaluate<boolean>('window.__artemis().settingsOpen')).toBe(true);
     expect(await page.evaluate<string>('window.__artemis().view')).toBe('browser');
-    await model.fill('qwen3');
+    await modelName.fill('qwen3-coder');
     await endpoint.fill('http://127.0.0.1:11434/v1');
     await key.fill('sk-local-2');
     await settings.locator('.settings-pending.is-pending').waitFor({ state: 'visible' });
@@ -395,7 +411,7 @@ test('her connection is set in the configuration view: what is saved shows witho
     // Her CLI set the three values in her home; the key went to her .env, paired with its address.
     expect((await Bun.file(join(home, 'config-calls')).text()).trim().split('\n')).toEqual([
       'config set model.provider custom',
-      'config set model.default qwen3',
+      'config set model.default qwen3-coder',
       'config set model.base_url http://127.0.0.1:11434/v1'
     ]);
     const env = await Bun.file(join(home, '.env')).text();
@@ -403,7 +419,7 @@ test('her connection is set in the configuration view: what is saved shows witho
     expect(env).toContain('OPENAI_BASE_URL=http://127.0.0.1:11434/v1');
     expect(env).toContain('ANTHROPIC_API_KEY=sk-ant-hidden-1');
     // Read back from her home; the key field emptied and says one is saved; no key in the page.
-    expect(await model.inputValue()).toBe('qwen3');
+    expect(await page.evaluate<string>('window.__artemis().agentConnection.saved.model')).toBe('qwen3-coder');
     expect(await key.inputValue()).toBe('');
     expect(await key.getAttribute('placeholder')).toContain('Saved');
     expect(await page.content()).not.toContain('sk-local-2');

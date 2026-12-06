@@ -1544,8 +1544,35 @@ html[data-shell] .browser-slot {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--azure) 35%, transparent);
 }
 
-.conn-grid input:disabled {
+.conn-grid input:disabled,
+.conn-grid select:disabled {
   opacity: 0.45;
+}
+
+/* The model dropdown and, beside it, how many models the provider offers (or why none). */
+.conn-model {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.conn-model select {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.conn-count {
+  flex: none;
+  max-width: 45%;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--sky) 75%, transparent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .conn-note {

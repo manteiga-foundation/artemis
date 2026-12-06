@@ -54,7 +54,27 @@ describe('her connection: what may be saved', () => {
 
   test('every provider names where its key goes', () => {
     for (const p of PROVIDERS) expect(p.keyEnv).toMatch(/^[A-Z][A-Z0-9_]+$/);
-    expect(PROVIDERS.map((p) => p.id)).toEqual(['anthropic', 'openrouter', 'nous-api', 'gemini', 'lmstudio', 'custom']);
+    expect(PROVIDERS.map((p) => p.id)).toEqual(['orcarouter', 'anthropic', 'openrouter', 'nous-api', 'gemini', 'lmstudio', 'custom']);
+  });
+});
+
+describe('her connection: OrcaRouter, first in the list', () => {
+  const ORCA = 'https://api.orcarouter.ai/v1';
+  test('saved as an OpenAI-compatible endpoint at its own address, and read back as OrcaRouter', () => {
+    expect(validateConnection({ provider: 'orcarouter', model: 'orcarouter/auto', baseUrl: 'http://typed.example' }).value).toEqual({ provider: 'orcarouter', model: 'orcarouter/auto', baseUrl: ORCA });
+    expect(connectionCommands({ provider: 'orcarouter', model: 'orcarouter/auto', baseUrl: ORCA })).toEqual([
+      ['model.provider', 'custom'],
+      ['model.default', 'orcarouter/auto'],
+      ['model.base_url', ORCA]
+    ]);
+    const config = `model:\n  default: orcarouter/auto\n  provider: custom\n  base_url: ${ORCA}\n`;
+    expect(readConnection(config, `OPENAI_API_KEY=sk-orca\nOPENAI_BASE_URL=${ORCA}\n`)).toEqual({ provider: 'orcarouter', model: 'orcarouter/auto', baseUrl: ORCA, keySaved: true });
+    // A key saved for another endpoint is not OrcaRouter's.
+    expect(readConnection(config, 'OPENAI_API_KEY=sk-other\nOPENAI_BASE_URL=http://127.0.0.1:11434/v1\n').keySaved).toBe(false);
+  });
+
+  test('its key is paired with its address, the only host Hermes sends it to', () => {
+    expect(envWithConnection('', { provider: 'orcarouter', model: 'orcarouter/auto', baseUrl: ORCA, apiKey: 'sk-orca' })).toBe(`OPENAI_API_KEY=sk-orca\nOPENAI_BASE_URL=${ORCA}\n`);
   });
 });
 

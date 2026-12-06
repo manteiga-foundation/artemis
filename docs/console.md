@@ -429,10 +429,15 @@ either. Her cosmos walk above is still emulated; her conversation and her browsi
   path in her runtime file. The MCP server that stood in between (`server/agent-mcp.ts`) is gone;
   the launcher removes its registration from an earlier install with her own CLI.
 - Her connection (configuration view, LLM connections; `server/agent-connection.ts`,
-  `src/agent-connection.ts`, `AgentConnectionFields.tsx`): provider (Anthropic, OpenRouter, Nous
-  Portal, Google Gemini, LM Studio, any OpenAI-compatible endpoint), model, endpoint (when the
-  provider takes one) and API key, drafted like every setting and saved on Apply through
-  `/agent/connection`. Provider, model and endpoint go into her config.yaml through her own CLI
+  `src/agent-connection.ts`, `AgentConnectionFields.tsx`): provider (OrcaRouter first, then
+  Anthropic, OpenRouter, Nous Portal, Google Gemini, LM Studio, any OpenAI-compatible endpoint),
+  model, endpoint (when the provider takes one) and API key, drafted like every setting and saved
+  on Apply through `/agent/connection`. The model is a dropdown of what the provider offers, asked
+  live by the console's server (`server/agent-models.ts`, `/agent/models`, kept five minutes): her
+  saved key goes only to that provider's own host, an endpoint's key only to the address it was
+  saved with; the saved model stays a choice when the list lacks it, and Other opens a Model name
+  field to type one. OrcaRouter is saved as Hermes' `custom` at https://api.orcarouter.ai/v1 and
+  reads back as OrcaRouter. Provider, model and endpoint go into her config.yaml through her own CLI
   (with her environment: nothing of another Hermes); the key goes into her .env (0600) and never
   comes back, the field only says whether one is saved. A custom endpoint's key is saved as
   OPENAI_API_KEY beside OPENAI_BASE_URL (Hermes sends that key only to that host). Applying leaves

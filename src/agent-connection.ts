@@ -12,6 +12,8 @@ export interface ProviderOption {
   baseUrl: 'none' | 'optional' | 'required';
   defaultBaseUrl?: string;
   keyOptional?: boolean;
+  /** A named service's own address (OrcaRouter), shown and not typed. */
+  fixedBaseUrl?: string;
 }
 
 export interface SavedConnection {
@@ -42,6 +44,35 @@ export interface AgentConnectionState {
 const CONSOLE = { 'x-artemis-console': '1' };
 const say = (status: string, statusTone: UIState['statusTone'] = 'info') => setState((s) => ({ status, statusTone, statusId: s.statusId + 1 }));
 
+/** The models the chosen provider offers (server/agent-models.ts), for the dropdown. */
+export interface ModelChoices {
+  /** Which provider and endpoint they were asked of. */
+  key: string;
+  loading: boolean;
+  models: string[];
+  note?: string;
+}
+
+export const modelsKey = (provider: string, baseUrl: string): string => `${provider} ${baseUrl.trim().replace(/\/+$/, '')}`;
+
+/** Asks the console's server what the provider offers; a later ask wins over an earlier one. */
+export async function loadModels(provider: string, baseUrl: string): Promise<void> {
+  const key = modelsKey(provider, baseUrl);
+  if (!provider) return setState({ agentModels: null });
+  const was = getState().agentModels;
+  if (was?.key === key && (was.loading || was.models.length)) return;
+  setState({ agentModels: { key, loading: true, models: [] } });
+  try {
+    const q = new URLSearchParams({ provider, baseUrl });
+    const r = await fetch(`/agent/models?${q}`, { headers: CONSOLE, cache: 'no-store' });
+    const body = (await r.json()) as { models?: string[]; note?: string; error?: string };
+    if (getState().agentModels?.key !== key) return;
+    setState({ agentModels: { key, loading: false, models: body.models ?? [], note: body.note ?? body.error } });
+  } catch (e) {
+    if (getState().agentModels?.key === key) setState({ agentModels: { key, loading: false, models: [], note: (e as Error).message } });
+  }
+}
+
 export const draftFrom = (saved: SavedConnection | null): ConnectionDraft => ({ provider: saved?.provider ?? '', model: saved?.model ?? '', baseUrl: saved?.baseUrl ?? '', apiKey: '' });
 
 /** How many fields of the draft differ from what is saved (a typed key is one). */
@@ -70,6 +101,8 @@ export function setConnectionField(field: keyof ConnectionDraft, value: string):
     // A provider that takes no endpoint drops the one typed for another.
     if (field === 'provider') {
       const p = s.agentConnection?.providers.find((x) => x.id === value);
+      // Another provider's model names are not this one's: the model is chosen again from its list.
+      if (value !== (s.agentConnectionDraft?.provider ?? '')) draft.model = value === s.agentConnection?.saved?.provider ? s.agentConnection.saved.model : '';
       if (p?.baseUrl === 'none') draft.baseUrl = '';
       else if (p?.defaultBaseUrl && !draft.baseUrl) draft.baseUrl = p.defaultBaseUrl;
     }

@@ -6,7 +6,7 @@ import type { PageLoad } from './page-load';
 import type { Traffic } from './interceptor';
 import type { AgentTurn } from './agent-chat';
 import type { Span } from './agent-acting';
-import type { AgentConnectionState, ConnectionDraft } from './agent-connection';
+import type { AgentConnectionState, ConnectionDraft, ModelChoices } from './agent-connection';
 
 export type { ViewId } from './views';
 
@@ -119,6 +119,8 @@ export interface UIState {
   /** Her connection to a model as saved in her home (null until the configuration view reads it), and its draft. */
   agentConnection: AgentConnectionState | null;
   agentConnectionDraft: ConnectionDraft | null;
+  /** The models the chosen provider offers, for the model dropdown. */
+  agentModels: ModelChoices | null;
 }
 
 export interface AgentFinding {
@@ -190,7 +192,8 @@ let state: UIState = {
   agentTurns: [],
   agentSpans: [],
   agentConnection: null,
-  agentConnectionDraft: null
+  agentConnectionDraft: null,
+  agentModels: null
 };
 
 const listeners = new Set<() => void>();
