@@ -1564,6 +1564,93 @@ html[data-shell] .browser-slot {
   font-size: 12.5px;
 }
 
+/* The model picker: the field is the search; its list floats under it on the panel's glass. */
+.conn-picker {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.conn-picker input {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 28px;
+}
+
+.conn-picker::after {
+  content: '';
+  position: absolute;
+  right: 11px;
+  top: 12px;
+  width: 6px;
+  height: 6px;
+  border-right: 1px solid var(--sky);
+  border-bottom: 1px solid var(--sky);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.conn-list {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 3px);
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0 0;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--azure) 55%, transparent);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--bg) 70%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.conn-scroll {
+  max-height: 162px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.conn-list li,
+.conn-list .conn-other,
+.conn-list .conn-more {
+  padding: 5px 10px;
+  font: 12.5px var(--mono);
+  color: var(--frost);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conn-list .is-current {
+  color: var(--player);
+}
+
+.conn-list .is-active {
+  color: var(--white);
+  background: color-mix(in srgb, var(--azure) 22%, transparent);
+  box-shadow: inset 2px 0 0 var(--azure);
+}
+
+.conn-list .conn-more {
+  font-family: var(--font);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--sky) 75%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--azure) 18%, transparent);
+  cursor: default;
+}
+
+.conn-list .conn-other {
+  border-top: 1px solid color-mix(in srgb, var(--azure) 25%, transparent);
+  font-family: var(--font);
+  font-size: 12.5px;
+  color: var(--sky);
+}
+
 .conn-count {
   flex: none;
   max-width: 45%;

@@ -55,6 +55,20 @@ export interface ModelChoices {
 
 export const modelsKey = (provider: string, baseUrl: string): string => `${provider} ${baseUrl.trim().replace(/\/+$/, '')}`;
 
+/** Models drawn in the dropdown at once; the rest are counted (some providers offer hundreds). */
+export const MODELS_SHOWN = 100;
+
+/**
+ * The models matching what was typed: every word must appear, in any order and any case; names
+ * that start with the first word come first, the provider's order kept otherwise.
+ */
+export function filterModels(models: string[], query: string, cap = MODELS_SHOWN): { shown: string[]; more: number } {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = words.length ? models.filter((m) => words.every((w) => m.toLowerCase().includes(w))) : models;
+  const ranked = words.length ? [...hits.filter((m) => m.toLowerCase().startsWith(words[0])), ...hits.filter((m) => !m.toLowerCase().startsWith(words[0]))] : hits;
+  return { shown: ranked.slice(0, cap), more: Math.max(0, ranked.length - cap) };
+}
+
 /** Asks the console's server what the provider offers; a later ask wins over an earlier one. */
 export async function loadModels(provider: string, baseUrl: string): Promise<void> {
   const key = modelsKey(provider, baseUrl);

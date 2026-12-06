@@ -1,8 +1,124 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
-import { loadModels, modelsKey, setConnectionField } from '../agent-connection';
+import { filterModels, loadModels, modelsKey, setConnectionField } from '../agent-connection';
 
-const OTHER = '__other__';
+/**
+ * The model, chosen from what the provider offers by searching it (some offer hundreds): the field
+ * is the search. Typing narrows the list (every word, any order); arrows move, Enter takes the
+ * highlighted one, Escape closes the list and puts the model back. The last row is Other: with
+ * nothing typed it opens the Model name field, with a name typed that the list lacks it takes it.
+ */
+function ModelPicker(o: { models: string[]; value: string; disabled: boolean; loading: boolean; onPick: (m: string) => void; onOther: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const { shown, more } = filterModels(o.models, query);
+  const typed = query.trim();
+  const exact = shown.includes(typed);
+  const otherLabel = typed && !exact ? `Other: use “${typed}”` : 'Other…';
+  const rows = [...shown, otherLabel];
+  const openList = () => {
+    if (o.disabled) return;
+    setQuery('');
+    const at = o.models.indexOf(o.value);
+    setActive(at >= 0 && at < shown.length ? at : 0);
+    setOpen(true);
+  };
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+  };
+  const pick = (i: number) => {
+    close();
+    if (i < shown.length) return o.onPick(shown[i]);
+    if (typed) o.onPick(typed);
+    else o.onOther();
+  };
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>(`[data-row="${active}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [active, open]);
+  return (
+    <div className="conn-picker">
+      <input
+        id="conn-model"
+        role="combobox"
+        aria-label="Model"
+        aria-expanded={open}
+        aria-controls="conn-models"
+        aria-autocomplete="list"
+        aria-activedescendant={open ? `conn-model-${active}` : undefined}
+        spellCheck={false}
+        autoComplete="off"
+        disabled={o.disabled}
+        placeholder={open ? o.value || 'Search its models' : o.loading ? 'Loading its models…' : 'Choose a model'}
+        value={open ? query : o.value}
+        onFocus={openList}
+        onMouseDown={() => !open && document.activeElement?.id === 'conn-model' && openList()}
+        onBlur={close}
+        onChange={(e) => {
+          if (!open) setOpen(true);
+          setQuery(e.target.value);
+          setActive(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!open) return openList();
+            setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length);
+          } else if (e.key === 'Enter' && open) {
+            e.preventDefault();
+            pick(typed && !shown.length ? rows.length - 1 : active);
+          } else if (e.key === 'Escape' && open) {
+            // The list closes; the configuration view stays.
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+          }
+        }}
+      />
+      {open && (
+        <div className="conn-list" id="conn-models" role="listbox" aria-label="Models" ref={listRef}>
+          {/* The models scroll; how many more and Other stay under them. */}
+          <ul className="conn-scroll" role="presentation">
+          {shown.map((m, i) => (
+            <li
+              key={m}
+              id={`conn-model-${i}`}
+              data-row={i}
+              role="option"
+              aria-selected={i === active}
+              className={`${i === active ? 'is-active' : ''}${m === o.value ? ' is-current' : ''}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => pick(i)}
+            >
+              {m}
+            </li>
+          ))}
+          </ul>
+          {more > 0 && (
+            <div className="conn-more" role="presentation">
+              {more} more: keep typing
+            </div>
+          )}
+          <div
+            id={`conn-model-${shown.length}`}
+            data-row={shown.length}
+            role="option"
+            aria-selected={active === shown.length}
+            className={`conn-other${active === shown.length ? ' is-active' : ''}`}
+            onMouseDown={(e) => e.preventDefault()}
+            onMouseEnter={() => setActive(shown.length)}
+            onClick={() => pick(shown.length)}
+          >
+            {otherLabel}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * Her connection in the LLM category of the configuration view: the provider, the model (chosen
@@ -83,29 +199,17 @@ export function AgentConnectionFields() {
 
         <label htmlFor="conn-model">Model</label>
         <div className="conn-model">
-          <select
-            id="conn-model"
-            aria-label="Model"
-            value={other ? OTHER : d.model}
+          <ModelPicker
+            models={models}
+            value={d.model}
             disabled={!d.provider}
-            onChange={(e) => {
-              if (e.target.value === OTHER) return setOther(true);
+            loading={loading}
+            onPick={(m) => {
               setOther(false);
-              setConnectionField('model', e.target.value);
+              setConnectionField('model', m);
             }}
-          >
-            {!d.model && !other && (
-              <option value="" disabled>
-                {loading ? 'Loading its models…' : 'Choose a model'}
-              </option>
-            )}
-            {models.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-            <option value={OTHER}>Other…</option>
-          </select>
+            onOther={() => setOther(true)}
+          />
           {listNote && <span className="conn-count">{listNote}</span>}
         </div>
 

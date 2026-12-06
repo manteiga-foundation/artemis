@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { connectionChanges, draftFrom, type SavedConnection } from '../src/agent-connection';
+import { connectionChanges, draftFrom, filterModels, type SavedConnection } from '../src/agent-connection';
 import { getState, setState } from '../src/store';
 import { pendingChanges } from '../src/settings-session';
 
@@ -32,5 +32,24 @@ describe('her connection in the configuration view', () => {
     } finally {
       setState(before);
     }
+  });
+});
+
+describe('searching the models a provider offers', () => {
+  const models = ['claude-opus-5-5', 'claude-haiku-5', 'anthropic/claude-opus-5-5', 'openai/gpt-6', 'orcarouter/auto'];
+  test('every word typed must appear, in any order, any case; names that start with it come first', () => {
+    expect(filterModels(models, '').shown).toEqual(models);
+    expect(filterModels(models, 'OPUS').shown).toEqual(['claude-opus-5-5', 'anthropic/claude-opus-5-5']);
+    expect(filterModels(models, '5 opus').shown).toEqual(['claude-opus-5-5', 'anthropic/claude-opus-5-5']);
+    expect(filterModels(models, 'anthropic').shown).toEqual(['anthropic/claude-opus-5-5']);
+    expect(filterModels(models, 'claude').shown.slice(0, 2)).toEqual(['claude-opus-5-5', 'claude-haiku-5']);
+    expect(filterModels(models, 'nothing like it').shown).toEqual([]);
+  });
+
+  test('hundreds of models: a hundred drawn at most, the rest counted', () => {
+    const many = Array.from({ length: 300 }, (_, i) => `model-${String(i).padStart(3, '0')}`);
+    expect(filterModels(many, '')).toEqual({ shown: many.slice(0, 100), more: 200 });
+    expect(filterModels(many, 'model-29').shown).toHaveLength(10);
+    expect(filterModels(many, 'model-29').more).toBe(0);
   });
 });

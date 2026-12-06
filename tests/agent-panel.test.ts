@@ -28,7 +28,7 @@ const gateway = Bun.serve({
     const path = new URL(req.url).pathname;
     // Model lists: a vendor (every vendor points here in tests) and an endpoint's own /models.
     if (path === '/vendor/anthropic/models') return Response.json({ data: [{ id: 'claude-opus-5-5' }, { id: 'claude-haiku-5' }] });
-    if (path === '/v1/models') return Response.json({ data: [{ id: 'qwen3' }, { id: 'llama4' }] });
+    if (path === '/v1/models') return Response.json({ data: [{ id: 'qwen3' }, { id: 'llama4' }, ...Array.from({ length: 300 }, (_, i) => ({ id: `model-${String(i).padStart(3, '0')}` }))] });
     if (path === '/health') return up ? Response.json({ status: 'ok' }) : new Response('down', { status: 503 });
     if (path === '/v1/chat/completions') {
       asked.push({ auth: req.headers.get('authorization'), body: (await req.json()) as (typeof asked)[number]['body'] });
@@ -352,6 +352,8 @@ test('reset at the top of her panel starts the conversation over: it stops an an
   }
 }, 40000);
 
+const expect_text = async (l: import('playwright').Locator, text: string) => expect((await l.textContent()) ?? '').toContain(text);
+
 test('her connection is set in the configuration view: what is saved shows without its key, a new one is saved into her home on Apply, and typing in it is not a hotkey', async () => {
   up = true;
   // Her home, as installed: a stand-in of her CLI that records each call and sets the value in her
@@ -374,14 +376,24 @@ test('her connection is set in the configuration view: what is saved shows witho
     const provider = settings.getByRole('combobox', { name: 'Provider' });
     const model = settings.getByRole('combobox', { name: 'Model', exact: true });
     const modelName = settings.getByRole('textbox', { name: 'Model name' });
-    const options = () => model.locator('option').allTextContents();
+    const list = settings.getByRole('listbox', { name: 'Models' });
+    const options = () => list.getByRole('option').allTextContents();
     const endpoint = settings.getByRole('textbox', { name: 'Endpoint' });
     const key = settings.getByLabel('API key');
     await page.waitForFunction(() => (document.querySelector('#conn-provider') as HTMLSelectElement | null)?.value === 'anthropic');
-    // The provider's models in a dropdown, its saved model chosen, Other at the end.
-    await page.waitForFunction(() => [...document.querySelectorAll('#conn-model option')].some((o) => o.textContent === 'claude-haiku-5'));
+    // The provider's models in a dropdown that searches, its saved model shown, Other at the end.
+    await settings.locator('.conn-count', { hasText: '2 models offered' }).waitFor({ state: 'visible', timeout: 10000 });
     expect(await model.inputValue()).toBe('claude-opus-5-5');
+    await model.click();
+    await list.waitFor({ state: 'visible' });
     expect(await options()).toEqual(['claude-opus-5-5', 'claude-haiku-5', 'Other…']);
+    await model.pressSequentially('hai');
+    expect(await options()).toEqual(['claude-haiku-5', 'Other: use “hai”']);
+    // Escape closes the list, puts the model back, and leaves the configuration view open.
+    await model.press('Escape');
+    expect(await list.count()).toBe(0);
+    expect(await model.inputValue()).toBe('claude-opus-5-5');
+    expect(await page.evaluate<boolean>('window.__artemis().settingsOpen')).toBe(true);
     expect(await modelName.count()).toBe(0);
     expect(await endpoint.isDisabled()).toBe(true);
     expect(await key.inputValue()).toBe('');
@@ -391,11 +403,29 @@ test('her connection is set in the configuration view: what is saved shows witho
     await provider.selectOption('custom');
     expect(await endpoint.isDisabled()).toBe(false);
     await endpoint.fill(`http://127.0.0.1:${gateway.port}/v1`);
-    await page.waitForFunction(() => [...document.querySelectorAll('#conn-model option')].some((o) => o.textContent === 'qwen3'));
-    await model.selectOption('qwen3');
+    await settings.locator('.conn-count', { hasText: '302 models offered' }).waitFor({ state: 'visible', timeout: 10000 });
+    // Hundreds: a hundred drawn, the rest counted; typing narrows; Enter takes the first match.
+    await model.click();
+    await list.waitFor({ state: 'visible' });
+    expect(await list.getByRole('option').count()).toBe(101);
+    await expect_text(list, '202 more: keep typing');
+    await model.pressSequentially('model-29');
+    expect(await list.getByRole('option').count()).toBe(11);
+    await model.press('ArrowDown');
+    await model.press('Enter');
+    expect(await page.evaluate<string>('window.__artemis().agentConnectionDraft.model')).toBe('model-291');
+    await model.click();
+    await model.pressSequentially('qwen');
+    await list.getByRole('option', { name: 'qwen3', exact: true }).click();
     expect(await page.evaluate<string>('window.__artemis().agentConnectionDraft.model')).toBe('qwen3');
-    // A model the list does not have: Other, then its name typed.
-    await model.selectOption({ label: 'Other…' });
+    // A name typed that the list does not have is taken as typed.
+    await model.click();
+    await model.pressSequentially('mistral-x');
+    await model.press('Enter');
+    expect(await page.evaluate<string>('window.__artemis().agentConnectionDraft.model')).toBe('mistral-x');
+    // Other with nothing typed: the Model name field, to type it there.
+    await model.click();
+    await list.getByRole('option', { name: 'Other…' }).click();
     await modelName.waitFor({ state: 'visible' });
     await modelName.fill('');
     await modelName.pressSequentially('vasq');
