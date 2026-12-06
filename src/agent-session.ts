@@ -32,6 +32,21 @@ export function closeAgentPanel(): void {
   say('Artemis stood down.');
 }
 
+/** The answer being streamed, and which conversation it belongs to: a reset stops it and starts a new one. */
+let inflight: AbortController | null = null;
+let conversation = 0;
+
+/** Start the conversation over: her answer in progress stops, the log empties, the next question goes alone. */
+export function resetAgent(): void {
+  const s = getState();
+  if (!s.agentTurns.length) return;
+  conversation++;
+  inflight?.abort();
+  inflight = null;
+  setState({ agentTurns: [] });
+  say('Conversation reset: Artemis starts fresh.');
+}
+
 /** Ask her: the question joins the conversation and her answer streams into the turn after it. */
 export async function askAgent(question: string): Promise<void> {
   const text = question.trim();
@@ -40,14 +55,19 @@ export async function askAgent(question: string): Promise<void> {
   const asked: AgentTurn[] = [...s.agentTurns, { role: 'user', text, tools: [] }];
   const messages = historyFor(asked);
   setState({ agentTurns: [...asked, { role: 'artemis', text: '', tools: [], pending: true }] });
+  const mine = conversation;
+  const abort = new AbortController();
+  inflight = abort;
   const update = (fn: (t: AgentTurn) => AgentTurn) =>
     setState((st) => {
+      // A reset started another conversation: nothing of this answer goes into it.
+      if (mine !== conversation || !st.agentTurns.length) return {};
       const turns = st.agentTurns.slice();
       turns[turns.length - 1] = fn(turns[turns.length - 1]);
       return { agentTurns: turns };
     });
   try {
-    const r = await fetch('/agent/chat', { method: 'POST', headers: { ...CONSOLE, 'content-type': 'application/json' }, body: JSON.stringify({ messages }) });
+    const r = await fetch('/agent/chat', { method: 'POST', headers: { ...CONSOLE, 'content-type': 'application/json' }, body: JSON.stringify({ messages }), signal: abort.signal });
     if (!r.ok || !r.body) {
       const why = ((await r.json().catch(() => ({}))) as { error?: string }).error ?? `her route answered ${r.status}`;
       update((t) => applyEvent(t, { type: 'error', message: why }));
@@ -66,6 +86,8 @@ export async function askAgent(question: string): Promise<void> {
     }
     update((t) => (t.pending ? applyEvent(t, { type: 'done' }) : t));
   } catch (e) {
-    update((t) => applyEvent(t, { type: 'error', message: (e as Error).message }));
+    if (!abort.signal.aborted) update((t) => applyEvent(t, { type: 'error', message: (e as Error).message }));
+  } finally {
+    if (inflight === abort) inflight = null;
   }
 }

@@ -439,7 +439,10 @@ either. Her cosmos walk above is still emulated; her conversation and her browsi
 - Panel (P, `AgentSurface.tsx`): her conversation over the right of the stage, streamed, her tools
   listed as they run; her replies read as Hermes heads its own (a rule above and below in her
   purple, A's bow and arrow and **Artemis** in bold, the words trimmed and wrapped). Without her it
-  says she is not connected and how to set her up.
+  says she is not connected and how to set her up. Reset (the header's button, "Reset
+  conversation") starts the conversation over: an answer in progress stops, the log empties, and
+  the next question goes alone (the console sends the whole history with each question, so an
+  empty log is a new conversation for her too).
 - Her words (`src/agent-markdown.ts`, `AgentWords.tsx`): Markdown parsed into a small tree and
   drawn with React elements, never HTML, so markup she quotes from a site stays text; no
   dependency. Headings, lists (numbered from where she starts, one level nested), strong,

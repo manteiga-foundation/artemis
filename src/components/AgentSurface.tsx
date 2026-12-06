@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Animator, FrameKranox, Text } from '@arwes/react';
 import { useStore } from '../store';
-import { askAgent } from '../agent-session';
+import { askAgent, resetAgent } from '../agent-session';
 import { useIlluminator } from '../hooks';
 import { useSfx } from '../sfx';
-import { GiBowArrow } from 'react-icons/gi';
+import { GiAnticlockwiseRotation, GiBowArrow } from 'react-icons/gi';
 import { AgentWords } from './AgentWords';
 
 /** Her mark at the head of each reply (Hermes puts its caduceus there): the bow and arrow of A. */
@@ -71,6 +71,20 @@ export function AgentSurface() {
             Artemis
           </Text>
           <span className={`agent-link${connected ? ' is-on' : ''}`}>{link.connected === null ? 'Calling' : connected ? 'Connected' : 'Not connected'}</span>
+          <button
+            type="button"
+            className="agent-reset"
+            aria-label="Reset conversation"
+            title="Reset conversation"
+            disabled={!turns.length}
+            onClick={() => {
+              resetAgent();
+              play('click');
+            }}
+          >
+            <GiAnticlockwiseRotation aria-hidden />
+            <span>Reset</span>
+          </button>
         </header>
         <div className="agent-log" ref={logRef} aria-live="polite">
           {link.connected === false && (

@@ -307,3 +307,38 @@ test('her words are drawn from Markdown in the panel’s own type: headings, lis
     await page.context().close();
   }
 }, 40000);
+
+test('reset at the top of her panel starts the conversation over: it stops an answer mid-stream, empties the log, and the next question goes alone', async () => {
+  up = true;
+  const { page, errors } = await engaged();
+  try {
+    await page.keyboard.press('p');
+    const panel = page.getByRole('dialog', { name: 'Artemis' });
+    await panel.locator('.agent-link.is-on').waitFor({ state: 'visible' });
+    const reset = panel.getByRole('button', { name: 'Reset conversation' });
+    // In the header, beside her name; nothing to reset yet.
+    expect(await reset.evaluate((b) => !!b.closest('.agent-head'))).toBe(true);
+    expect(await reset.isDisabled()).toBe(true);
+    const ask = panel.getByRole('textbox', { name: 'Ask Artemis' });
+    await ask.fill('What pages are there?');
+    await ask.press('Enter');
+    // Mid-answer: her tool is running, her words not yet in.
+    await panel.locator('.agent-tool').first().waitFor({ state: 'visible' });
+    expect(await reset.isDisabled()).toBe(false);
+    await reset.click();
+    expect(await panel.locator('.agent-turn').count()).toBe(0);
+    await panel.locator('.agent-hello').waitFor({ state: 'visible' });
+    await page.waitForTimeout(900);
+    expect(await panel.locator('.agent-turn').count()).toBe(0);
+    expect(await reset.isDisabled()).toBe(true);
+    // The next question is the first of a new conversation.
+    await ask.fill('And the flows?');
+    await ask.press('Enter');
+    await panel.locator('.agent-turn.is-hers:not(.is-pending) .agent-words').waitFor({ state: 'visible', timeout: 8000 });
+    expect(asked.at(-1)!.body.messages).toEqual([{ role: 'user', content: 'And the flows?' }]);
+    expect(await panel.locator('.agent-turn').count()).toBe(2);
+    expect(errors).toEqual([]);
+  } finally {
+    await page.context().close();
+  }
+}, 40000);

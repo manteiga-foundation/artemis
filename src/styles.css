@@ -2686,6 +2686,39 @@ html:has(.debug) #root {
   text-shadow: 0 0 6px color-mix(in srgb, var(--player) 55%, transparent);
 }
 
+/* Reset: start the conversation over. Quiet until there is something to reset, in the header's type. */
+.agent-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font: 600 10px var(--font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--player) 80%, var(--white));
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--player) 45%, transparent);
+  cursor: pointer;
+}
+
+.agent-reset svg {
+  width: 11px;
+  height: 11px;
+}
+
+.agent-reset:hover:not(:disabled),
+.agent-reset:focus-visible {
+  color: var(--white);
+  border-color: var(--player);
+  background: color-mix(in srgb, var(--player) 16%, transparent);
+  outline: none;
+}
+
+.agent-reset:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .agent-log {
   flex: 1 1 auto;
   min-height: 0;
