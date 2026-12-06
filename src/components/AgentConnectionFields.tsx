@@ -13,7 +13,7 @@ function ModelPicker(o: { models: string[]; value: string; disabled: boolean; lo
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
-  const { shown, more } = filterModels(o.models, query);
+  const { shown, more } = filterModels(o.models, query, undefined, o.value);
   const typed = query.trim();
   const exact = shown.includes(typed);
   const otherLabel = typed && !exact ? `Other: use “${typed}”` : 'Other…';
@@ -21,8 +21,8 @@ function ModelPicker(o: { models: string[]; value: string; disabled: boolean; lo
   const openList = () => {
     if (o.disabled) return;
     setQuery('');
-    const at = o.models.indexOf(o.value);
-    setActive(at >= 0 && at < shown.length ? at : 0);
+    // Opened with nothing typed, the chosen model leads the list and is highlighted.
+    setActive(0);
     setOpen(true);
   };
   const close = () => {

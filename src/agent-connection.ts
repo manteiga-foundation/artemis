@@ -68,11 +68,12 @@ export const MODELS_SHOWN = 100;
 
 /**
  * The models matching what was typed: every word must appear, in any order and any case; names
- * that start with the first word come first, the provider's order kept otherwise.
+ * that start with the first word come first, the provider's order kept otherwise. With nothing
+ * typed, the chosen model leads, so it is never hidden past the ones drawn.
  */
-export function filterModels(models: string[], query: string, cap = MODELS_SHOWN): { shown: string[]; more: number } {
+export function filterModels(models: string[], query: string, cap = MODELS_SHOWN, current = ''): { shown: string[]; more: number } {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = words.length ? models.filter((m) => words.every((w) => m.toLowerCase().includes(w))) : models;
+  const hits = words.length ? models.filter((m) => words.every((w) => m.toLowerCase().includes(w))) : current && models.includes(current) ? [current, ...models.filter((m) => m !== current)] : models;
   const ranked = words.length ? [...hits.filter((m) => m.toLowerCase().startsWith(words[0])), ...hits.filter((m) => !m.toLowerCase().startsWith(words[0]))] : hits;
   return { shown: ranked.slice(0, cap), more: Math.max(0, ranked.length - cap) };
 }

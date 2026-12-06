@@ -52,4 +52,16 @@ describe('searching the models a provider offers', () => {
     expect(filterModels(many, 'model-29').shown).toHaveLength(10);
     expect(filterModels(many, 'model-29').more).toBe(0);
   });
+
+  test('with nothing typed, the chosen model is first, wherever the provider lists it', () => {
+    const many = Array.from({ length: 300 }, (_, i) => `model-${String(i).padStart(3, '0')}`);
+    const r = filterModels(many, '', 100, 'model-250');
+    expect(r.shown[0]).toBe('model-250');
+    expect(r.shown).toHaveLength(100);
+    expect(new Set(r.shown).size).toBe(100);
+    expect(r.more).toBe(200);
+    // Typing searches as before; a model not offered changes nothing.
+    expect(filterModels(many, 'model-00', 100, 'model-250').shown[0]).toBe('model-000');
+    expect(filterModels(many, '', 100, 'elsewhere').shown[0]).toBe('model-000');
+  });
 });

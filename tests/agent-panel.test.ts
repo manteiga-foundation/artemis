@@ -423,6 +423,11 @@ test('her connection is set in the configuration view: what is saved shows witho
     await model.press('ArrowDown');
     await model.press('Enter');
     expect(await page.evaluate<string>('window.__artemis().agentConnectionDraft.model')).toBe('model-291');
+    // Past the hundred drawn, the chosen model still opens the list, first and marked.
+    await model.click();
+    expect((await options())[0]).toBe('model-291');
+    expect(await list.locator('.is-current').textContent()).toBe('model-291');
+    await model.press('Escape');
     await model.click();
     await model.pressSequentially('qwen');
     await list.getByRole('option', { name: 'qwen3', exact: true }).click();
