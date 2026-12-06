@@ -23,7 +23,7 @@ export function openAgentPanel(): void {
   if (getState().agentPanelOpen) return;
   setState({ agentPanelOpen: true });
   void checkAgent();
-  say('Artemis is here: ask her about the application. Red is hers.');
+  say('Artemis is here: ask her about the application. Purple is hers.');
 }
 
 export function closeAgentPanel(): void {

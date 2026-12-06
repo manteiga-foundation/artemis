@@ -440,6 +440,17 @@ either. Her cosmos walk above is still emulated; her conversation and her browsi
   listed as they run; her replies read as Hermes heads its own (a rule above and below in her
   purple, A's bow and arrow and **Artemis** in bold, the words trimmed and wrapped). Without her it
   says she is not connected and how to set her up.
+- Her words (`src/agent-markdown.ts`, `AgentWords.tsx`): Markdown parsed into a small tree and
+  drawn with React elements, never HTML, so markup she quotes from a site stays text; no
+  dependency. Headings, lists (numbered from where she starts, one level nested), strong,
+  emphasis, code, fences, quotes, rules, small tables, links. Forgiving while she streams: an open
+  fence runs to the end, an unclosed marker shows as written. Links are shown, not followed (a link
+  in the console would navigate the console; opening one in the website is a later decision). The
+  look is the maintainer's pick of three rendered in the panel ("Readout", over "Quiet" and
+  "Terminal"): headings as panel eyebrows in her colour with a hairline, addresses and values in
+  mono chips, steps numbered 01, 02, tables as the Interceptor's labelled columns, code behind her
+  bar like the console line (`docs/screenshots/agent-words-1440.png`, `-1280.png`). Her SOUL.md
+  tells her the words are drawn from Markdown and how to use it.
 - Verified: macOS end to end with the real launcher and model (a fixture site; asked to open
   Pricing, read the price, come back and report from the database: 31 s, two real clicks recorded,
   the visits and the API calls with their bodies read from the database, the site's title
@@ -453,6 +464,8 @@ either. Her cosmos walk above is still emulated; her conversation and her browsi
   `ARTEMIS_TEST_REAL_AGENT=1`), `tests/agent.test.ts` (paths per OS, key, environment, her body,
   locks, port, start and stop, SOUL.md and the old registration, the route),
   `tests/agent-soul.test.ts` (who she is, and who writes the file),
+  `tests/agent-markdown.test.ts` (her words parsed: blocks, inline, markup as text, every
+  streaming prefix),
   `tests/agent-chat.test.ts` (her stream into turns), `tests/agent-panel.test.ts` (the panel in
   Chromium against a stub gateway: streaming, tools, the reply's shape, the key never in the page).
 

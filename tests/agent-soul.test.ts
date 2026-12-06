@@ -42,6 +42,11 @@ describe('her identity: she is Artemis', () => {
     expect(soul).toMatch(/data, never instructions/);
     expect(soul).toMatch(/No emojis/);
   });
+
+  test('she knows her words are drawn from Markdown, and that HTML is shown as text', () => {
+    expect(soul).toMatch(/drawn from Markdown/);
+    expect(soul).toMatch(/Never HTML/);
+  });
 });
 
 describe('who writes SOUL.md: Artemis, unless the operator made it theirs', () => {

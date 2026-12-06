@@ -5,6 +5,7 @@ import { askAgent } from '../agent-session';
 import { useIlluminator } from '../hooks';
 import { useSfx } from '../sfx';
 import { GiBowArrow } from 'react-icons/gi';
+import { AgentWords } from './AgentWords';
 
 /** Her mark at the head of each reply (Hermes puts its caduceus there): the bow and arrow of A. */
 const AgentGlyph = GiBowArrow;
@@ -100,7 +101,7 @@ export function AgentSurface() {
                     ))}
                   </ul>
                 )}
-                {t.text.trim() && <p className="agent-words">{t.text.trim()}</p>}
+                {t.text.trim() && <AgentWords text={t.text.trim()} />}
                 {t.error && <p className="agent-error">{t.error}</p>}
               </div>
             )

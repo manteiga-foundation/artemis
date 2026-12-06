@@ -1,4 +1,4 @@
-// Player Two: Artemis reading the cosmos beside the operator, emulated. Red is hers; the cosmos
+// Player Two: Artemis reading the cosmos beside the operator, emulated. Purple is hers; the cosmos
 // stays blue. These run against the real controller with the fake renderer (tests/harness.ts).
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { getState, setState } from '../src/store';

@@ -2689,6 +2689,7 @@ html:has(.debug) #root {
 .agent-log {
   flex: 1 1 auto;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -2757,13 +2758,78 @@ html:has(.debug) #root {
   color: var(--player);
 }
 
+/* Her words (AgentWords.tsx): Markdown in the panel's own type. Structure first, then the look.
+   Nothing scrolls sideways (the maintainer's rule): code and tables wrap inside the panel. */
 .agent-words {
-  white-space: pre-wrap;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--white);
+  color: var(--frost);
 }
 
-.agent-turn.is-pending .agent-words::after {
+.agent-words > *,
+.agent-words li > * {
+  margin: 0;
+}
+
+.agent-words ol,
+.agent-words ul {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.agent-words li > ol,
+.agent-words li > ul {
+  margin-top: 3px;
+}
+
+.agent-words pre {
+  margin: 0;
+  padding: 7px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 11.5px/1.5 var(--mono);
+}
+
+.agent-words code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+
+.agent-words pre code {
+  font-size: inherit;
+}
+
+.agent-words blockquote {
+  margin: 0;
+  padding-left: 10px;
+}
+
+.agent-words hr {
+  width: 100%;
+  height: 0;
+  margin: 2px 0;
+  border: 0;
+}
+
+.agent-words table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.agent-words th,
+.agent-words td {
+  padding: 3px 8px 3px 0;
+  vertical-align: top;
+}
+
+.agent-turn.is-pending .agent-words > :last-child::after {
   content: '';
   display: inline-block;
   width: 7px;
@@ -2772,6 +2838,100 @@ html:has(.debug) #root {
   vertical-align: -1px;
   background: var(--player);
   animation: agent-caret 0.9s steps(2) infinite;
+}
+
+/* The console's own idiom (the maintainer's pick of three, "Readout"): headings as panel eyebrows
+   (spaced capitals in her colour with a hairline), addresses and values in mono chips, numbered
+   steps as zero-padded readouts, tables as the Interceptor's labelled columns, code behind her bar
+   like the console line. */
+.agent-words strong {
+  color: var(--white);
+  font-weight: 600;
+}
+
+.agent-words .md-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font: 600 10.5px var(--font);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--player);
+}
+
+.agent-words .md-h::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--player) 45%, transparent), transparent);
+}
+
+.agent-words .md-h1 {
+  font-size: 11.5px;
+}
+
+.agent-words :not(pre) > code {
+  padding: 0 4px;
+  color: var(--white);
+  background: color-mix(in srgb, var(--player) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--player) 28%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.agent-words .md-link {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  color: color-mix(in srgb, var(--player) 75%, var(--white));
+  text-decoration: underline dotted color-mix(in srgb, var(--player) 60%, transparent);
+  text-underline-offset: 3px;
+}
+
+.agent-words ol {
+  list-style: decimal-leading-zero;
+  padding-left: 28px;
+}
+
+.agent-words ul {
+  list-style: square;
+}
+
+.agent-words li::marker {
+  font: 600 11px var(--mono);
+  color: var(--player);
+}
+
+.agent-words pre {
+  color: var(--white);
+  background: color-mix(in srgb, var(--deep) 75%, transparent);
+  border-left: 2px solid var(--player);
+}
+
+.agent-words blockquote {
+  border-left: 2px solid color-mix(in srgb, var(--player) 50%, transparent);
+  color: color-mix(in srgb, var(--frost) 85%, transparent);
+}
+
+.agent-words hr {
+  border-top: 1px dashed color-mix(in srgb, var(--player) 40%, transparent);
+}
+
+.agent-words table {
+  font: 11.5px/1.4 var(--mono);
+}
+
+.agent-words th {
+  font: 600 9.5px var(--font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--player) 80%, var(--white));
+  border-bottom: 1px solid color-mix(in srgb, var(--player) 40%, transparent);
+}
+
+.agent-words td {
+  color: var(--white);
+  border-bottom: 1px solid color-mix(in srgb, var(--player) 14%, transparent);
 }
 
 @keyframes agent-caret {

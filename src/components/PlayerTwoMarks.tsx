@@ -6,8 +6,8 @@ import { useStore } from '../store';
 const POSITION_GRACE = 12;
 
 /**
- * Player Two's hand on the cosmos: a red reticle on the node Artemis is reading, with what she is
- * doing in one line, and a red pin with its note on every node she marked. Positions are read
+ * Player Two's hand on the cosmos: a reticle in her colour on the node Artemis is reading, with what she is
+ * doing in one line, and a pin in her colour with its note on every node she marked. Positions are read
  * from cosmos.gl tracked points every frame, as the hub labels are. The marks are reconciled,
  * never rebuilt, so a step of hers or a growth of the cosmos moves the reticle without a flash.
  * She never takes the camera.

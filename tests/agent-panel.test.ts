@@ -12,6 +12,13 @@ import { removeTree } from './remove-tree';
 
 const KEY = 'a1'.repeat(32);
 const REPLY = ['\n\nThere are ', 'three pages: ', '/, /contact and /thanks, under https://shop.example/catalogue/category/books/travel_2/index.html.'];
+// A reply in Markdown, as she writes when asked for structure; it quotes a site's markup.
+const MD_REPLY = [
+  '## Sign-in flow\n\nThe **login** form posts to `/session`:\n\n',
+  '1. Open [the login page](https://shop.example/login)\n2. Submit the form\n   - remember me is _on_\n\n',
+  '```http\nPOST /session HTTP/1.1\nCookie: session=7f3c9a1e5b2d4c6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9\n```\n\n| Page | Status |\n|---|--:|\n| /login/a/very/long/address/that/would/push/the/table/past/the/panel/edge/on/its/own | 200 |\n\n',
+  'The page title reads <img src=x onerror="window.__pwned=1">.'
+];
 let up = true;
 const asked: { auth: string | null; body: { model: string; stream: boolean; messages: { role: string; content: string }[] } }[] = [];
 const gateway = Bun.serve({
@@ -22,14 +29,15 @@ const gateway = Bun.serve({
     if (path === '/health') return up ? Response.json({ status: 'ok' }) : new Response('down', { status: 503 });
     if (path === '/v1/chat/completions') {
       asked.push({ auth: req.headers.get('authorization'), body: (await req.json()) as (typeof asked)[number]['body'] });
+      const reply = asked.at(-1)!.body.messages.at(-1)!.content.includes('flow') ? MD_REPLY : REPLY;
       const enc = new TextEncoder();
       const stream = new ReadableStream({
         async start(c) {
           const send = (s: string) => c.enqueue(enc.encode(s));
-          send(`event: hermes.tool.progress\ndata: ${JSON.stringify({ tool: 'mcp_artemis_pages', label: 'pages', toolCallId: 'c1', status: 'running' })}\n\n`);
+          send(`event: hermes.tool.progress\ndata: ${JSON.stringify({ tool: 'execute_code', label: 'pages', toolCallId: 'c1', status: 'running' })}\n\n`);
           await Bun.sleep(250);
-          send(`event: hermes.tool.progress\ndata: ${JSON.stringify({ tool: 'mcp_artemis_pages', toolCallId: 'c1', status: 'completed' })}\n\n`);
-          for (const part of REPLY) {
+          send(`event: hermes.tool.progress\ndata: ${JSON.stringify({ tool: 'execute_code', toolCallId: 'c1', status: 'completed' })}\n\n`);
+          for (const part of reply) {
             await Bun.sleep(120);
             send(`data: ${JSON.stringify({ choices: [{ delta: { content: part } }] })}\n\n`);
           }
@@ -217,6 +225,83 @@ test('her reply reads like Hermes: a rule in her colour above and below, her bow
     expect(look.text).toBe(REPLY.join('').trim());
     expect(look.overflow).toBeLessThanOrEqual(0);
     expect(look.right).toBeLessThan(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await page.context().close();
+  }
+}, 40000);
+
+test('her words are drawn from Markdown in the panel’s own type: headings, lists, code, a table, an address; markup she quotes stays text', async () => {
+  up = true;
+  const { page, errors } = await engaged();
+  try {
+    await page.keyboard.press('p');
+    const panel = page.getByRole('dialog', { name: 'Artemis' });
+    await panel.locator('.agent-link.is-on').waitFor({ state: 'visible' });
+    await panel.getByRole('textbox', { name: 'Ask Artemis' }).fill('Walk me through the sign-in flow');
+    await page.keyboard.press('Enter');
+    await panel.locator('.agent-turn.is-hers:not(.is-pending) .agent-words').waitFor({ state: 'visible', timeout: 8000 });
+    const seen = await page.evaluate(() => {
+      const words = document.querySelector<HTMLElement>('.agent-turn.is-hers .agent-words')!;
+      const mono = getComputedStyle(document.querySelector('.app')!).getPropertyValue('--mono').trim().split(',')[0].replace(/['"]/g, '');
+      const font = (sel: string) => getComputedStyle(words.querySelector(sel)!).fontFamily.split(',')[0].replace(/['"]/g, '');
+      return {
+        heading: words.querySelector('.md-h')?.textContent,
+        strong: words.querySelector('strong')?.textContent,
+        code: words.querySelector('p code')?.textContent,
+        codeFont: font('p code'),
+        mono,
+        ol: [...words.querySelectorAll('ol > li')].length,
+        nested: words.querySelector('ol li ul li em')?.textContent,
+        link: words.querySelector<HTMLElement>('.md-link')?.dataset.href,
+        anchors: words.querySelectorAll('a').length,
+        pre: words.querySelector('pre')?.textContent,
+        cell: words.querySelector('td:last-child')?.textContent,
+        cellAlign: getComputedStyle(words.querySelector('td:last-child')!).textAlign,
+        raw: /\*\*|```|^##/m.test(words.textContent ?? ''),
+        img: words.querySelectorAll('img').length,
+        quoted: words.textContent?.includes('<img src=x onerror="window.__pwned=1">'),
+        pwned: (window as unknown as { __pwned?: number }).__pwned,
+        overflow: words.scrollWidth - words.clientWidth,
+        // The maintainer's pick, "Readout": the console's own idiom.
+        player: getComputedStyle(document.querySelector('.app')!).getPropertyValue('--player').trim(),
+        headingCase: getComputedStyle(words.querySelector('.md-h')!).textTransform,
+        headingSpacing: parseFloat(getComputedStyle(words.querySelector('.md-h')!).letterSpacing),
+        headingColor: getComputedStyle(words.querySelector('.md-h')!).color,
+        numbering: getComputedStyle(words.querySelector('ol')!).listStyleType,
+        chip: getComputedStyle(words.querySelector('p code')!).borderTopStyle,
+        preScroll: words.querySelector('pre')!.scrollWidth - words.querySelector('pre')!.clientWidth,
+        tableScroll: words.querySelector('.md-table')!.scrollWidth - words.querySelector('.md-table')!.clientWidth,
+        logScroll: (() => { const l = document.querySelector('.agent-log')!; return l.scrollWidth - l.clientWidth; })()
+      };
+    });
+    expect(seen.heading).toBe('Sign-in flow');
+    expect(seen.strong).toBe('login');
+    expect(seen.code).toBe('/session');
+    expect(seen.codeFont).toBe(seen.mono);
+    expect(seen.ol).toBe(2);
+    expect(seen.nested).toBe('on');
+    expect(seen.link).toBe('https://shop.example/login');
+    // Shown, not followed: a link in the console would navigate the console.
+    expect(seen.anchors).toBe(0);
+    expect(seen.pre?.startsWith('POST /session HTTP/1.1\nCookie: session=')).toBe(true);
+    // Nothing scrolls sideways: code and tables wrap inside the panel.
+    expect(seen.preScroll).toBeLessThanOrEqual(0);
+    expect(seen.tableScroll).toBeLessThanOrEqual(0);
+    expect(seen.logScroll).toBeLessThanOrEqual(0);
+    expect(seen.cell).toBe('200');
+    expect(seen.cellAlign).toBe('right');
+    expect(seen.raw).toBe(false);
+    expect(seen.img).toBe(0);
+    expect(seen.quoted).toBe(true);
+    expect(seen.pwned).toBeUndefined();
+    expect(seen.overflow).toBeLessThanOrEqual(0);
+    const n = parseInt(seen.player.slice(1), 16);
+    expect(seen.headingColor).toBe(`rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`);
+    expect(seen.headingCase).toBe('uppercase');
+    expect(seen.headingSpacing).toBeGreaterThan(1);
+    expect(seen.numbering).toBe('decimal-leading-zero');
+    expect(seen.chip).toBe('solid');
     expect(errors).toEqual([]);
   } finally {
     await page.context().close();

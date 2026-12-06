@@ -82,7 +82,8 @@ each slice that changes it.
   her gateway once it is open and hands her its debugging port, so Hermes' own browser tool drives
   the operator's pages with real input; the session database is her memory, read-only with her own
   tools (no MCP server in between). Her SOUL.md, written by Artemis at every start, says she is the
-  console itself. P opens her conversation panel, streamed, in her purple. Verified end to end on
+  console itself. P opens her conversation panel, streamed, in her purple; her words are drawn from
+  Markdown in the console's own type (the maintainer's pick, "Readout"). Verified end to end on
   macOS (she browsed a fixture site and reported from the database in 31 s). Windows: the installer
   step and its tests pass in the ARM64 VM; on Windows on ARM she is left out unless
   `ARTEMIS_AGENT=yes` (Hermes needs Visual Studio Build Tools there); x64 Windows and Linux install

@@ -154,7 +154,7 @@ class GraphController {
     const white = rgba(P.white);
     const bg = rgba(P.bg);
     const out = new Float32Array(count * 4);
-    // Player Two over everything: her node full red, her trail fading, her findings held red.
+    // Player Two over everything: her node full in her colour, her trail fading, her findings held.
     const a = getState().agent;
     const red = rgba(P.player);
     const tint = new Map<number, number>();
@@ -1027,7 +1027,7 @@ class GraphController {
     setState((st) => ({ agent: { ...st.agent, on: true, trail: [], findings: [], at: null } }));
     this.agentVisit(this.data.core);
     if (typeof window.setInterval === 'function') this.agentTimer = window.setInterval(() => this.agentStep(), AGENT_STEP_MS);
-    return this.done({ ok: true, message: 'Artemis is reading the cosmos. Red is hers.', sfx: 'notice' });
+    return this.done({ ok: true, message: 'Artemis is reading the cosmos. Purple is hers.', sfx: 'notice' });
   }
 
   agentStop() {
@@ -1041,7 +1041,7 @@ class GraphController {
     this.applyLens();
   }
 
-  /** She reads a node: it turns red, the one before joins her trail, and she says what she is doing. */
+  /** She reads a node: it turns her colour, the one before joins her trail, and she says what she is doing. */
   agentVisit(index: number, parent?: number | null) {
     const s = getState().agent;
     const d = this.data;
