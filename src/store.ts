@@ -203,7 +203,8 @@ export const setState = (patch: Partial<UIState> | ((s: UIState) => Partial<UISt
   listeners.forEach((l) => l());
 };
 
-const subscribe = (l: () => void) => {
+/** Listen to every change (the graph controller follows her stream with it). */
+export const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };

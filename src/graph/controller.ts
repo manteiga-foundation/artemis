@@ -2,12 +2,12 @@ import { Graph, PointShape, type GraphConfig } from '@cosmos.gl/graph';
 import { generateNetwork, linksForChain, linksWithin, pageSubgraph, pathToCore, type NetworkData } from './data';
 import { EG, SECTOR_HUES, mix, rgba, type RGBA } from '../theme';
 import { PALETTES, type Palette } from '../views';
-import { getState, setState, type LensId } from '../store';
+import { getState, setState, subscribe, type LensId } from '../store';
 import { graphPixelRatio } from '../quality';
 import { VIEW_BY_ID, nextView, viewDepth, type ViewId } from '../views';
 import { inShell } from '../shell';
 import { applySiteEvents as applyToModel, emptySiteModel, toNetwork, type SiteModel } from '../site-model';
-import { hersAt as hersAtSpans } from '../agent-acting';
+import { BROWSER_TOOL, hersAt as hersAtSpans } from '../agent-acting';
 import type { SiteEvent } from '../site-events';
 
 import type { SfxAction } from '../sounds';
@@ -449,6 +449,8 @@ class GraphController {
     // The pages she reached are hers: her spans in the browser, as her stream reported them.
     const hersAt = (t: number) => hersAtSpans(getState().agentSpans, t, Date.now());
     if (applyToModel(this.site, events, { hersAt }) || switching) this.rebuildRecorded(switching);
+    // P in the recorded cosmos is real: the page she reached while browsing is where she is.
+    this.agentFollow();
   }
 
   /** Scope: show or hide what lies outside the review host (recorded cosmos). */
@@ -985,10 +987,13 @@ class GraphController {
   }
 
   // ---------------------------------------------------------------- Player Two
-  // Artemis reading the cosmos beside the operator. Emulated for now: a deterministic walk from
-  // the core (unvisited neighbours first, anomalies preferred, backtracking along the way she
-  // came) at a human pace, marking the emulated anomalies as findings when she reaches them. The
-  // real agent attaches to these same shapes later. She never takes the camera.
+  // Artemis beside the operator. In the recorded cosmos (the owned browser) she is real: P places
+  // her on the page you are both on, she moves to the pages she reaches while her browser tool runs
+  // (the page before joins her trail, the link between them is hers), and her note is what she is
+  // doing now, from her stream. In the generated cosmos, where she has no browser, a deterministic
+  // walk stands in (unvisited neighbours first, anomalies preferred, backtracking), marking the
+  // emulated anomalies as findings. She never takes the camera.
+  private agentUnsubscribe: (() => void) | null = null;
   private agentTimer = 0;
   private agentVisited = new Set<number>();
   private agentStack: number[] = [];
@@ -1030,6 +1035,13 @@ class GraphController {
     this.agentLinks = new Set();
     this.agentSteps = 0;
     setState((st) => ({ agent: { ...st.agent, on: true, trail: [], findings: [], at: null } }));
+    if (this.recorded) {
+      // Real: where you both are, then wherever she goes; what she does, as she does it.
+      const here = this.currentIndex();
+      this.agentVisit(here >= 0 ? here : this.data.core, null, `With you on ${this.data.meta[here >= 0 ? here : this.data.core].id}`);
+      this.agentUnsubscribe = subscribe(() => this.agentDoing());
+      return this.done({ ok: true, message: 'Artemis is with you: her marks follow what she does.', sfx: 'notice' });
+    }
     this.agentVisit(this.data.core);
     if (typeof window.setInterval === 'function') this.agentTimer = window.setInterval(() => this.agentStep(), AGENT_STEP_MS);
     return this.done({ ok: true, message: 'Artemis is reading the cosmos. Purple is hers.', sfx: 'notice' });
@@ -1038,6 +1050,8 @@ class GraphController {
   agentStop() {
     if (this.agentTimer && typeof window.clearInterval === 'function') window.clearInterval(this.agentTimer);
     this.agentTimer = 0;
+    this.agentUnsubscribe?.();
+    this.agentUnsubscribe = null;
     const s = getState().agent;
     if (!s.on && s.at === null) return;
     const trail = s.at === null ? s.trail : [...s.trail, s.at];
@@ -1046,8 +1060,45 @@ class GraphController {
     this.applyLens();
   }
 
+  /** The graph index of the page the browser is on (recorded cosmos), or -1. */
+  private currentIndex(): number {
+    const c = this.site.current;
+    return c === null ? -1 : this.siteKeys.indexOf(this.site.nodes[c].key);
+  }
+
+  /** Recorded cosmos: when she is in the browser and the page changed, she is on the new page. */
+  private agentFollow() {
+    const s = getState();
+    if (!this.recorded || !s.agent.on) return;
+    const t = this.site.currentAt;
+    if (t === null || !hersAtSpans(s.agentSpans, t, Date.now())) return;
+    const here = this.currentIndex();
+    if (here < 0 || here === s.agent.at) return;
+    this.agentVisit(here, undefined, this.agentNoteNow() ?? `On ${this.data.meta[here].id}`);
+  }
+
+  /** What she is doing now, in a line, from her stream's running tool; null when nothing runs. */
+  private agentNoteNow(): string | null {
+    const turns = getState().agentTurns;
+    const last = turns[turns.length - 1];
+    const tool = last?.role === 'artemis' ? [...last.tools].reverse().find((t) => t.status === 'running') : undefined;
+    if (!tool) return null;
+    if (BROWSER_TOOL.test(tool.tool)) return tool.label.length > 72 ? `${tool.label.slice(0, 71)}…` : tool.label;
+    if (/sqlite|\.sqlite|visits|requests/i.test(tool.label)) return 'Reading the session database';
+    const plain: Record<string, string> = { web_search: 'Searching the web', web_extract: 'Reading a page on the web', terminal: 'Running a command on the side', execute_code: 'Working on the side', read_file: 'Reading a file', search_files: 'Searching files' };
+    return plain[tool.tool] ?? 'Working on the side';
+  }
+
+  /** Her stream changed: her note says what she is doing now (recorded cosmos, while P is on). */
+  private agentDoing() {
+    const s = getState().agent;
+    if (!s.on || !this.recorded) return;
+    const note = this.agentNoteNow();
+    if (note && note !== s.note) setState({ agent: { ...s, note } });
+  }
+
   /** She reads a node: it turns her colour, the one before joins her trail, and she says what she is doing. */
-  agentVisit(index: number, parent?: number | null) {
+  agentVisit(index: number, parent?: number | null, real?: string) {
     const s = getState().agent;
     const d = this.data;
     const m = d.meta[index];
@@ -1060,6 +1111,13 @@ class GraphController {
     if (parent !== null) {
       const link = this.adjacency().get(parent)?.find(([n]) => n === index)?.[1];
       if (link !== undefined) this.agentLinks.add(link);
+    }
+    if (real !== undefined) {
+      // Real (recorded cosmos): what she does, no emulated finding.
+      setState({ agent: { ...s, at: index, trail, note: real } });
+      this.main?.trackPointPositionsByIndices(this.trackedIndices());
+      this.applyLens();
+      return;
     }
     const siblings = this.adjacency().get(index)?.length ?? 0;
     let note = `Reading ${m.id}`;
@@ -1080,7 +1138,7 @@ class GraphController {
   /** One move of her walk; stands her down when the whole cosmos has been read. */
   agentStep() {
     const s = getState().agent;
-    if (!s.on || s.at === null) return;
+    if (!s.on || s.at === null || this.recorded) return;
     const adj = this.adjacency();
     const d = this.data;
     const pick = (from: number): number | null => {

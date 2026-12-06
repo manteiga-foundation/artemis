@@ -20,6 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
   controller.agentStop();
+  controller.useEmulated();
   controller.main = null;
   controller.mini = null;
   setState(initialState);
@@ -171,5 +172,67 @@ describe('the pages she browsed wear her colour in the recorded cosmos', () => {
     const theirs = dist(colorAt(main.colors, at('/about')));
     expect(mine).toBeLessThan(0.1);
     expect(theirs).toBeGreaterThan(mine * 3);
+  });
+});
+
+describe('in the recorded cosmos, P shows what she really does', () => {
+  const S = 'http://shop.example';
+  const visit = (id: number, path: string, t: number) => ({ type: 'visit' as const, id, t, url: `${S}${path}`, kind: 'document' as const, committed: true });
+  const session = { type: 'session' as const, target: `${S}/`, scopeHost: 'shop.example' };
+  const at = (label: string) => controller.data.meta.findIndex((m) => m.id === label);
+  afterEach(() => {
+    if (getState().agent.on) controller.agent();
+    setState({ agentSpans: [], agentTurns: [] });
+  });
+
+  test('P places her on the page you are both on, with no walk of her own and no finding she did not make', () => {
+    attach();
+    const now = Date.now();
+    controller.applySiteEvents([session, visit(1, '/', now - 20_000), visit(2, '/about', now - 15_000)]);
+    controller.agent();
+    const s = getState().agent;
+    expect(s.on).toBe(true);
+    expect(s.at).toBe(at('/about'));
+    expect(s.note).toContain('/about');
+    // A step of the emulated walk moves nothing here.
+    controller.agentStep();
+    expect(getState().agent.at).toBe(at('/about'));
+    expect(getState().agent.findings).toEqual([]);
+  });
+
+  test('while her browser tool runs, the page she reaches is where she is, the page before joins her trail, the link between them is hers; your own navigation does not move her', () => {
+    attach();
+    const now = Date.now();
+    controller.applySiteEvents([session, visit(1, '/', now - 20_000), visit(2, '/about', now - 15_000)]);
+    controller.agent();
+    setState({ agentSpans: [[now - 1_000, null]] });
+    controller.applySiteEvents([visit(3, '/pricing', now)]);
+    const s = getState().agent;
+    expect(s.at).toBe(at('/pricing'));
+    expect(s.trail).toContain(at('/about'));
+    expect(controller.agentLinkSet().size).toBe(1);
+    // She stopped; the operator goes on alone.
+    setState({ agentSpans: [[now - 1_000, now - 500]] });
+    controller.applySiteEvents([visit(4, '/contact', now + 10_000)]);
+    expect(getState().agent.at).toBe(at('/pricing'));
+  });
+
+  test('her note is what she is doing right now, from her stream: a browser action in its own words, the side work in plain ones', () => {
+    attach();
+    const now = Date.now();
+    controller.applySiteEvents([session, visit(1, '/', now - 20_000)]);
+    controller.agent();
+    const running = (tool: string, label: string) =>
+      setState({ agentTurns: [{ role: 'artemis', text: '', pending: true, tools: [{ id: tool, tool, label, status: 'running' }] }] });
+    running('browser_exec', 'Clicking the Pricing link');
+    expect(getState().agent.note).toBe('Clicking the Pricing link');
+    running('execute_code', "import sqlite3; c = sqlite3.connect('file:/s/shop.sqlite?mode=ro', uri=True); print(c.execute('select url from visits').fetchall())");
+    expect(getState().agent.note).toBe('Reading the session database');
+    running('web_search', 'pricing pages examples');
+    expect(getState().agent.note).toBe('Searching the web');
+    // Standing her down keeps the place she was, as before.
+    controller.agent();
+    running('browser_exec', 'Typing into the search field');
+    expect(getState().agent.note).not.toBe('Typing into the search field');
   });
 });

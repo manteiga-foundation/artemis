@@ -54,8 +54,9 @@ export interface SiteModel {
   links: SiteLink[];
   /** The first page: the core of the cosmos. */
   entry: number | null;
-  /** The page the browser is on now. */
+  /** The page the browser is on now, and when the visit that brought it started. */
   current: number | null;
+  currentAt: number | null;
   index: Map<string, number>;
   linkKeys: Set<string>;
   sections: Map<string, number>;
@@ -73,6 +74,7 @@ export const emptySiteModel = (): SiteModel => ({
   links: [],
   entry: null,
   current: null,
+  currentAt: null,
   index: new Map(),
   linkKeys: new Set(),
   sections: new Map(),
@@ -145,6 +147,7 @@ export function applySiteEvents(m: SiteModel, events: SiteEvent[], o: { hersAt?:
     m.lastPage = page;
     if (m.current !== page) changed = true;
     m.current = page;
+    m.currentAt = v.t;
     m.entry ??= page;
     const pending = v.pending;
     v.pending = [];
