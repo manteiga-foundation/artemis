@@ -97,3 +97,14 @@ describe('the models a provider offers', () => {
     expect(calls.at(-1)!.url).toBe('http://127.0.0.1:9/anthropic/models');
   });
 });
+
+describe('a key typed before it is saved', () => {
+  test('lists with the typed key: to the provider, or to the endpoint it was typed for', async () => {
+    const p = await home('');
+    const calls: Call[] = [];
+    await listModels(p, { provider: 'anthropic', baseUrl: '', apiKey: 'sk-typed' }, { fetch: answering({ data: [{ id: 'claude-opus-5-5' }] }, calls) });
+    expect(calls[0].headers['x-api-key']).toBe('sk-typed');
+    await listModels(p, { provider: 'custom', baseUrl: 'http://127.0.0.1:11434/v1', apiKey: 'sk-local' }, { fetch: answering({ data: [] }, calls) });
+    expect(calls[1].headers.authorization).toBe('Bearer sk-local');
+  });
+});

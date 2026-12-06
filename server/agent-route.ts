@@ -58,6 +58,17 @@ export async function handleAgent(
   // Her connection to a model (server/agent-connection.ts): read without its key, saved from the
   // configuration view.
   // The models a provider offers, for the dropdown (server/agent-models.ts).
+  // A key typed but not saved lists through a POST (never in an address), and is not kept.
+  if (path === '/agent/models' && o.paths && req.method === 'POST') {
+    let ask: { provider: string; baseUrl: string; apiKey?: string };
+    try {
+      const b = (await req.json()) as Record<string, unknown>;
+      ask = { provider: String(b.provider ?? ''), baseUrl: String(b.baseUrl ?? ''), apiKey: String(b.apiKey ?? '') };
+    } catch {
+      return json({ error: 'a model list is asked as {"provider", "baseUrl", "apiKey"}' }, 400);
+    }
+    return json(await (o.listModels ?? listModels)(o.paths, ask, { vendorBase: process.env.ARTEMIS_MODEL_VENDOR_BASE || undefined }));
+  }
   if (path === '/agent/models' && o.paths && req.method === 'GET') {
     const q = new URL(req.url).searchParams;
     const ask = { provider: q.get('provider') ?? '', baseUrl: q.get('baseUrl') ?? '' };
@@ -82,6 +93,8 @@ export async function handleAgent(
       if (!valid.ok || !valid.value) return json({ error: valid.error }, 400);
       const done = await (o.applyConnection ?? applyConnection)(o.paths, valid.value);
       if (!done.ok) return json({ error: done.error }, 500);
+      // A new key may open more models: the provider is asked again.
+      for (const id of listed.keys()) if (id.startsWith(`${valid.value.provider} `)) listed.delete(id);
       return json({ ok: true, connection: connectionReport(o.paths).connection, reconnecting: existsSync(o.paths.runtime) });
     }
   }

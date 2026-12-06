@@ -34,11 +34,12 @@ const trimUrl = (u: string) => u.trim().replace(/\/+$/, '');
 const openAiIds = (body: unknown) => ((body as { data?: { id?: unknown }[] })?.data ?? []).map((m) => String(m.id ?? '')).filter(Boolean);
 
 /** Where each provider lists its models, and with which header its key goes. */
-function askFor(provider: string, baseUrl: string, env: Record<string, string>, vendorBase?: string): Ask | { error: string } {
+function askFor(provider: string, baseUrl: string, env: Record<string, string>, vendorBase?: string, typedKey?: string): Ask | { error: string } {
   const spec = PROVIDERS.find((p) => p.id === provider);
   if (!spec) return { error: 'choose a provider' };
   const vendor = (path: string, real: string) => (vendorBase ? `${vendorBase}/${provider}/models` : real + path);
-  const key = env[spec.keyEnv] ?? '';
+  // A key typed in the configuration view (not saved yet) lists for what it was typed for.
+  const key = typedKey || env[spec.keyEnv] || '';
   switch (provider) {
     case 'anthropic':
       if (!key) return { error: 'Save an API key to list its models.' };
@@ -63,7 +64,7 @@ function askFor(provider: string, baseUrl: string, env: Record<string, string>, 
       // An OpenAI-compatible endpoint: OrcaRouter at its own address, LM Studio, or one typed.
       const base = trimUrl(spec.fixedBaseUrl ?? (baseUrl || spec.defaultBaseUrl || ''));
       if (!/^https?:\/\/[^\s/]+/i.test(base)) return { error: 'Type the endpoint address to list its models.' };
-      const keyed = spec.keyEnv === 'OPENAI_API_KEY' ? (trimUrl(env.OPENAI_BASE_URL ?? '') === base ? key : '') : key;
+      const keyed = typedKey || (spec.keyEnv === 'OPENAI_API_KEY' ? (trimUrl(env.OPENAI_BASE_URL ?? '') === base ? key : '') : key);
       return { url: vendorBase && spec.fixedBaseUrl ? `${vendorBase}/${provider}/models` : `${base}/models`, headers: keyed ? { authorization: `Bearer ${keyed}` } : {}, ids: openAiIds };
     }
   }
@@ -71,10 +72,10 @@ function askFor(provider: string, baseUrl: string, env: Record<string, string>, 
 
 export async function listModels(
   p: AgentPaths,
-  q: { provider: string; baseUrl: string },
+  q: { provider: string; baseUrl: string; apiKey?: string },
   o: { fetch?: typeof fetch; vendorBase?: string } = {}
 ): Promise<ModelList> {
-  const ask = askFor(q.provider, q.baseUrl, envOf(p), o.vendorBase);
+  const ask = askFor(q.provider, q.baseUrl, envOf(p), o.vendorBase, q.apiKey?.trim() || undefined);
   if ('error' in ask) return { models: [], live: false, note: ask.error };
   try {
     const r = await (o.fetch ?? fetch)(ask.url, { headers: ask.headers, signal: AbortSignal.timeout(6000) });

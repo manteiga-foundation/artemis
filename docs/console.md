@@ -436,7 +436,9 @@ either. Her cosmos walk above is still emulated; her conversation and her browsi
   live by the console's server (`server/agent-models.ts`, `/agent/models`, kept five minutes): her
   saved key goes only to that provider's own host, an endpoint's key only to the address it was
   saved with; the saved model stays a choice when the list lacks it, and Other opens a Model name
-  field to type one. OrcaRouter is saved as Hermes' `custom` at https://api.orcarouter.ai/v1 and
+  field to type one. The field is the search (every word, any order; a hundred drawn, the rest
+  counted). A key typed is listed with at once (a POST to the console's server, used for that ask
+  only, never kept), and Apply asks the provider again, since a new key may open more models. OrcaRouter is saved as Hermes' `custom` at https://api.orcarouter.ai/v1 and
   reads back as OrcaRouter. Provider, model and endpoint go into her config.yaml through her own CLI
   (with her environment: nothing of another Hermes); the key goes into her .env (0600) and never
   comes back, the field only says whether one is saved. A custom endpoint's key is saved as

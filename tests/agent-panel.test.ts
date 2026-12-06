@@ -27,7 +27,8 @@ const gateway = Bun.serve({
   async fetch(req) {
     const path = new URL(req.url).pathname;
     // Model lists: a vendor (every vendor points here in tests) and an endpoint's own /models.
-    if (path === '/vendor/anthropic/models') return Response.json({ data: [{ id: 'claude-opus-5-5' }, { id: 'claude-haiku-5' }] });
+    // A key with wider access is offered one more model.
+    if (path === '/vendor/anthropic/models') return Response.json({ data: [{ id: 'claude-opus-5-5' }, { id: 'claude-haiku-5' }, ...(req.headers.get('x-api-key') === 'sk-ant-wider' ? [{ id: 'claude-mythos-6' }] : [])] });
     if (path === '/v1/models') return Response.json({ data: [{ id: 'qwen3' }, { id: 'llama4' }, ...Array.from({ length: 300 }, (_, i) => ({ id: `model-${String(i).padStart(3, '0')}` }))] });
     if (path === '/health') return up ? Response.json({ status: 'ok' }) : new Response('down', { status: 503 });
     if (path === '/v1/chat/completions') {
@@ -395,6 +396,14 @@ test('her connection is set in the configuration view: what is saved shows witho
     expect(await model.inputValue()).toBe('claude-opus-5-5');
     expect(await page.evaluate<boolean>('window.__artemis().settingsOpen')).toBe(true);
     expect(await modelName.count()).toBe(0);
+    // A new key typed: the list is asked again with it, before anything is saved; cleared, back.
+    await key.fill('sk-ant-wider');
+    await settings.locator('.conn-count', { hasText: '3 models offered' }).waitFor({ state: 'visible', timeout: 10000 });
+    await model.click();
+    expect(await options()).toContain('claude-mythos-6');
+    await model.press('Escape');
+    await key.fill('');
+    await settings.locator('.conn-count', { hasText: '2 models offered' }).waitFor({ state: 'visible', timeout: 10000 });
     expect(await endpoint.isDisabled()).toBe(true);
     expect(await key.inputValue()).toBe('');
     expect(await key.getAttribute('placeholder')).toContain('Saved');

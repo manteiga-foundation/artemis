@@ -349,4 +349,24 @@ describe('the console’s route to her: the key stays on the Bun side', () => {
     const site = consoleReq('/agent/models?provider=orcarouter', { headers: { origin: 'https://shop.example' } });
     expect((await handleAgent(site, o))!.status).toBe(403);
   });
+
+  test('a typed key lists through a POST, never kept; saving a connection asks the provider again', async () => {
+    const p = agentPaths(join(tmp, 'relisting'));
+    await mkdir(p.home, { recursive: true });
+    const seen: { provider: string; apiKey?: string }[] = [];
+    const list = async (_p: unknown, q: { provider: string; baseUrl: string; apiKey?: string }) => (seen.push({ provider: q.provider, apiKey: q.apiKey }), { models: [q.apiKey ? 'wider' : 'narrow'], live: true });
+    const o = { link: link(), state: 'installed' as const, paths: p, listModels: list, applyConnection: async () => ({ ok: true }) };
+    await handleAgent(consoleReq('/agent/models?provider=nous-api&baseUrl='), o);
+    const typed = (await handleAgent(consoleReq('/agent/models', { method: 'POST', body: JSON.stringify({ provider: 'nous-api', baseUrl: '', apiKey: 'n-typed' }) }), o))!;
+    const body = await typed.text();
+    expect(JSON.parse(body)).toEqual({ models: ['wider'], live: true });
+    expect(body).not.toContain('n-typed');
+    // The typed list is not what the next plain ask gets: that one is still the saved key's.
+    expect(await (await handleAgent(consoleReq('/agent/models?provider=nous-api&baseUrl='), o))!.json()).toEqual({ models: ['narrow'], live: true });
+    expect(seen).toHaveLength(2);
+    // A connection saved for the provider: its list is asked again.
+    await handleAgent(consoleReq('/agent/connection', { method: 'POST', body: JSON.stringify({ provider: 'nous-api', model: 'hermes-5', baseUrl: '', apiKey: 'n-saved' }) }), o);
+    await handleAgent(consoleReq('/agent/models?provider=nous-api&baseUrl='), o);
+    expect(seen).toHaveLength(3);
+  });
 });

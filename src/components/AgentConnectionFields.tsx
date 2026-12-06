@@ -136,14 +136,17 @@ export function AgentConnectionFields() {
   const provider = state?.providers.find((p) => p.id === d.provider);
   const endpoint = provider ? provider.baseUrl : 'none';
   const askedOf = provider?.fixedBaseUrl ?? (endpoint === 'none' ? '' : d.baseUrl);
-  const key = modelsKey(d.provider, askedOf);
+  const typedKey = d.apiKey.trim();
+  const key = modelsKey(d.provider, askedOf, typedKey);
 
-  // Ask what the provider offers when it (or its endpoint, once typing pauses) changes.
+  // Ask what the provider offers when it changes, or its endpoint or key once typing pauses (a key
+  // may open models the saved one does not), and again after Apply.
+  const saving = !!state?.busy;
   useEffect(() => {
-    if (!state?.installed || !d.provider) return;
-    const t = window.setTimeout(() => void loadModels(d.provider, askedOf), endpoint === 'none' ? 0 : 450);
+    if (!state?.installed || !d.provider || saving) return;
+    const t = window.setTimeout(() => void loadModels(d.provider, askedOf, typedKey), endpoint === 'none' && !typedKey ? 0 : 500);
     return () => window.clearTimeout(t);
-  }, [state?.installed, d.provider, askedOf, endpoint]);
+  }, [state?.installed, d.provider, askedOf, endpoint, typedKey, saving, choices === null]);
   // Another provider: the dropdown again.
   useEffect(() => setOther(false), [d.provider]);
   useEffect(() => {

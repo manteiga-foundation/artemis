@@ -53,7 +53,15 @@ export interface ModelChoices {
   note?: string;
 }
 
-export const modelsKey = (provider: string, baseUrl: string): string => `${provider} ${baseUrl.trim().replace(/\/+$/, '')}`;
+/** A short fingerprint of a typed key, so a list asked with it is told apart (the key is not kept). */
+const fingerprint = (key: string): string => {
+  let h = 5381;
+  for (let i = 0; i < key.length; i++) h = ((h << 5) + h + key.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+};
+
+export const modelsKey = (provider: string, baseUrl: string, apiKey = ''): string =>
+  `${provider} ${baseUrl.trim().replace(/\/+$/, '')}${apiKey.trim() ? ` #${fingerprint(apiKey.trim())}` : ''}`;
 
 /** Models drawn in the dropdown at once; the rest are counted (some providers offer hundreds). */
 export const MODELS_SHOWN = 100;
@@ -70,15 +78,18 @@ export function filterModels(models: string[], query: string, cap = MODELS_SHOWN
 }
 
 /** Asks the console's server what the provider offers; a later ask wins over an earlier one. */
-export async function loadModels(provider: string, baseUrl: string): Promise<void> {
-  const key = modelsKey(provider, baseUrl);
+export async function loadModels(provider: string, baseUrl: string, apiKey = ''): Promise<void> {
+  const key = modelsKey(provider, baseUrl, apiKey);
   if (!provider) return setState({ agentModels: null });
   const was = getState().agentModels;
   if (was?.key === key && (was.loading || was.models.length)) return;
   setState({ agentModels: { key, loading: true, models: [] } });
   try {
-    const q = new URLSearchParams({ provider, baseUrl });
-    const r = await fetch(`/agent/models?${q}`, { headers: CONSOLE, cache: 'no-store' });
+    // A typed key goes in the body of a POST to the console's own server, never in an address.
+    const typed = apiKey.trim();
+    const r = typed
+      ? await fetch('/agent/models', { method: 'POST', headers: { ...CONSOLE, 'content-type': 'application/json' }, body: JSON.stringify({ provider, baseUrl, apiKey: typed }) })
+      : await fetch(`/agent/models?${new URLSearchParams({ provider, baseUrl })}`, { headers: CONSOLE, cache: 'no-store' });
     const body = (await r.json()) as { models?: string[]; note?: string; error?: string };
     if (getState().agentModels?.key !== key) return;
     setState({ agentModels: { key, loading: false, models: body.models ?? [], note: body.note ?? body.error } });
@@ -145,7 +156,8 @@ export async function applyAgentConnection(): Promise<boolean> {
       say(`Artemis's connection not saved: ${body.error ?? r.status}.`, 'warn');
       return false;
     }
-    setState((st) => ({ agentConnection: st.agentConnection && { ...st.agentConnection, busy: false, saved: body.connection! }, agentConnectionDraft: draftFrom(body.connection!) }));
+    // Saved: the list is asked again (a new key may open more models).
+    setState((st) => ({ agentConnection: st.agentConnection && { ...st.agentConnection, busy: false, saved: body.connection! }, agentConnectionDraft: draftFrom(body.connection!), agentModels: null }));
     say(body.reconnecting ? `Artemis's connection saved: reconnecting her with ${body.connection.model}.` : `Artemis's connection saved: ${body.connection.model} from her next start.`, 'ok');
     if (body.reconnecting) window.setTimeout(() => void checkAgent(), 4000);
     return true;
