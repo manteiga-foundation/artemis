@@ -15,6 +15,8 @@ export interface NodeMeta {
   /** Recorded networks only: what the node is (src/site-model.ts). */
   kind?: 'page' | 'api' | 'asset' | 'service';
   external?: boolean;
+  /** Recorded networks only: a page Artemis herself reached; drawn in her colour. */
+  hers?: boolean;
 }
 
 export interface NetworkData {

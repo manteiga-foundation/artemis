@@ -147,3 +147,29 @@ function linkBetween(links: ArrayLike<number>, a: number, b: number): number {
   }
   return -1;
 }
+
+describe('the pages she browsed wear her colour in the recorded cosmos', () => {
+  test('a page reached while her browser tool ran is drawn in her colour; a page the operator reached keeps the cosmos blue', () => {
+    const { main } = attach();
+    const now = Date.now();
+    setState({ agentSpans: [[now - 10_000, now - 5_000]] });
+    controller.applySiteEvents([
+      { type: 'session', target: 'http://shop.example/', scopeHost: 'shop.example' },
+      { type: 'visit', id: 1, t: now - 20_000, url: 'http://shop.example/', kind: 'document', committed: true },
+      { type: 'visit', id: 2, t: now - 7_000, url: 'http://shop.example/pricing', kind: 'document', committed: true },
+      { type: 'visit', id: 3, t: now - 1_000, url: 'http://shop.example/about', kind: 'document', committed: true }
+    ]);
+    controller.applyLens();
+    const d = controller.data;
+    const at = (label: string) => d.meta.findIndex((m) => m.id === label);
+    const P = PALETTES[getState().stageView];
+    const player = rgba(P.player);
+    const dist = (c: number[]) => Math.hypot(c[0] - player[0], c[1] - player[1], c[2] - player[2]);
+    expect(d.meta[at('/pricing')].hers).toBe(true);
+    // Toward her colour (a section page is lifted toward white, as the cosmos's sections are).
+    const mine = dist(colorAt(main.colors, at('/pricing')));
+    const theirs = dist(colorAt(main.colors, at('/about')));
+    expect(mine).toBeLessThan(0.1);
+    expect(theirs).toBeGreaterThan(mine * 3);
+  });
+});

@@ -7,6 +7,7 @@ import { graphPixelRatio } from '../quality';
 import { VIEW_BY_ID, nextView, viewDepth, type ViewId } from '../views';
 import { inShell } from '../shell';
 import { applySiteEvents as applyToModel, emptySiteModel, toNetwork, type SiteModel } from '../site-model';
+import { hersAt as hersAtSpans } from '../agent-acting';
 import type { SiteEvent } from '../site-events';
 
 import type { SfxAction } from '../sounds';
@@ -132,6 +133,8 @@ class GraphController {
     const m = this.data.meta[i];
     if (lens === 'anomalies' && this.anomalySet.has(i)) return rgba(P.alert);
     if (m.tier === 'core') return white;
+    // Recorded cosmos: the pages Artemis reached wear her colour, in every lens, wherever they are.
+    if (m.hers) return m.tier === 'sector' ? mix(rgba(P.player), white, 0.18) : rgba(P.player);
     // Recorded cosmos: hosts outside the review scope wear the attention accent, dimmed.
     if (m.external) return mix(rgba(P.alert), bg, m.kind === 'page' ? 0.05 : 0.12);
     if (lens === 'clusters') {
@@ -443,7 +446,9 @@ class GraphController {
       this.applyPins();
       this.main?.setConfigPartial(this.physics());
     }
-    if (applyToModel(this.site, events) || switching) this.rebuildRecorded(switching);
+    // The pages she reached are hers: her spans in the browser, as her stream reported them.
+    const hersAt = (t: number) => hersAtSpans(getState().agentSpans, t, Date.now());
+    if (applyToModel(this.site, events, { hersAt }) || switching) this.rebuildRecorded(switching);
   }
 
   /** Scope: show or hide what lies outside the review host (recorded cosmos). */

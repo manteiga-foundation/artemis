@@ -30,6 +30,8 @@ export interface SiteNode {
   assets: number;
   errors: number;
   requests: number;
+  /** A page Artemis herself reached (her browser tool was running when its visit started). */
+  hers: boolean;
 }
 
 export interface SiteLink {
@@ -40,6 +42,7 @@ export interface SiteLink {
 
 interface VisitState {
   url: string;
+  t: number;
   committed: boolean;
   node: number | null;
   pending: SiteEvent[];
@@ -90,8 +93,11 @@ const parse = (url: string): URL | null => {
   }
 };
 
-/** Applies events in order. Returns true when anything drawable changed. */
-export function applySiteEvents(m: SiteModel, events: SiteEvent[]): boolean {
+/**
+ * Applies events in order. Returns true when anything drawable changed. `hersAt` says whether
+ * Artemis was in the browser at a moment (src/agent-acting.ts): the pages she reached are hers.
+ */
+export function applySiteEvents(m: SiteModel, events: SiteEvent[], o: { hersAt?: (t: number) => boolean } = {}): boolean {
   let changed = false;
 
   const sectionOf = (path: string): number => {
@@ -99,10 +105,10 @@ export function applySiteEvents(m: SiteModel, events: SiteEvent[]): boolean {
     if (!m.sections.has(key)) m.sections.set(key, m.sections.size);
     return m.sections.get(key)!;
   };
-  const node = (key: string, make: () => Omit<SiteNode, 'key' | 'assets' | 'errors' | 'requests'>): number => {
+  const node = (key: string, make: () => Omit<SiteNode, 'key' | 'assets' | 'errors' | 'requests' | 'hers'>): number => {
     const known = m.index.get(key);
     if (known !== undefined) return known;
-    m.nodes.push({ key, assets: 0, errors: 0, requests: 0, ...make() });
+    m.nodes.push({ key, assets: 0, errors: 0, requests: 0, hers: false, ...make() });
     m.index.set(key, m.nodes.length - 1);
     changed = true;
     return m.nodes.length - 1;
@@ -131,6 +137,10 @@ export function applySiteEvents(m: SiteModel, events: SiteEvent[]): boolean {
       parent: from
     }));
     v.node = page;
+    if (!m.nodes[page].hers && o.hersAt?.(v.t)) {
+      m.nodes[page].hers = true;
+      changed = true;
+    }
     if (from !== null) link(from, page, 'nav');
     m.lastPage = page;
     if (m.current !== page) changed = true;
@@ -209,7 +219,7 @@ export function applySiteEvents(m: SiteModel, events: SiteEvent[]): boolean {
         return;
       case 'visit': {
         if (m.visits.has(e.id)) return;
-        const v: VisitState = { url: e.url, committed: false, node: null, pending: [] };
+        const v: VisitState = { url: e.url, t: e.t, committed: false, node: null, pending: [] };
         m.visits.set(e.id, v);
         if (e.committed) commit(v);
         return;
@@ -412,7 +422,8 @@ export function toNetwork(m: SiteModel, o: { external: boolean }): RecordedNetwo
       degree: 0,
       jitter: hash01(n.key),
       kind: n.kind,
-      external: n.external
+      external: n.external,
+      ...(n.kind === 'page' && n.hers ? { hers: true } : {})
     });
     const [x, y] = places.get(i) ?? [0, 0];
     // Places are screen-minded (y down, clockwise on screen); cosmos.gl's space has y up.

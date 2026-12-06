@@ -462,6 +462,13 @@ either. Her cosmos walk above is still emulated; her conversation and her browsi
   stand-in and the agent tests. Not yet seen answering: Linux, x64 Windows.
 - Known gap: her clicks are recorded with the actor `user` (the shell cannot tell CDP input from the
   operator's); an `artemis` actor is the next slice.
+- Her pages in the cosmos (`src/agent-acting.ts`, `site-model.ts` `hers`): her stream says when each
+  of her tools starts and ends; while a browser tool (`browser_*`) runs, the console keeps a span,
+  and a page whose visit starts inside one (2 s of grace for the recorder's reports) is hers and is
+  drawn in her purple in every lens (a section page lifted toward white like the others). It stays
+  hers when the operator comes back to it. Kept in the console's memory: a console reload forgets
+  which pages were hers until the database carries her actor. An operator click during one of her
+  browser tool calls would count as hers.
 - Tests: `tests/install.test.ts` and `tests/install-windows.test.ts` (her install step, a stand-in
   for Hermes' installer via `ARTEMIS_AGENT_INSTALLER`; one real run opt-in with
   `ARTEMIS_TEST_REAL_AGENT=1`), `tests/agent.test.ts` (paths per OS, key, environment, her body,

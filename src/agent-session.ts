@@ -3,6 +3,7 @@
 // only through its own server's /agent/* route (server/agent-route.ts), which holds her key.
 import { getState, setState, type UIState } from './store';
 import { applyEvent, historyFor, parseSse, type AgentTurn } from './agent-chat';
+import { browsing, nextSpans } from './agent-acting';
 
 /** Every call names itself as the console's (the route refuses anything else). */
 const CONSOLE = { 'x-artemis-console': '1' };
@@ -64,7 +65,8 @@ export async function askAgent(question: string): Promise<void> {
       if (mine !== conversation || !st.agentTurns.length) return {};
       const turns = st.agentTurns.slice();
       turns[turns.length - 1] = fn(turns[turns.length - 1]);
-      return { agentTurns: turns };
+      // Her hands in the browser: the spans the cosmos colours her pages by.
+      return { agentTurns: turns, agentSpans: nextSpans(st.agentSpans, browsing(turns), Date.now()) };
     });
   try {
     const r = await fetch('/agent/chat', { method: 'POST', headers: { ...CONSOLE, 'content-type': 'application/json' }, body: JSON.stringify({ messages }), signal: abort.signal });
@@ -89,5 +91,7 @@ export async function askAgent(question: string): Promise<void> {
     if (!abort.signal.aborted) update((t) => applyEvent(t, { type: 'error', message: (e as Error).message }));
   } finally {
     if (inflight === abort) inflight = null;
+    // However the answer ended (done, error, reset), she is out of the browser.
+    setState((st) => ({ agentSpans: nextSpans(st.agentSpans, false, Date.now()) }));
   }
 }

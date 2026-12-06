@@ -370,3 +370,29 @@ describe('the geometry: a core, sections evenly around it, a cloud around every 
     expect(fixed).toEqual(data.meta.map((_, i) => i));
   });
 });
+
+describe('the pages she browsed: hers in the cosmos', () => {
+  // Visits are at id * 1000 ms; she was in the browser from 1500 to 2500.
+  const hers = (t: number) => t >= 1500 && t <= 2500;
+
+  test('a page whose visit starts while she browses is hers, and stays hers when the operator comes back to it; the rest are not', () => {
+    const m = emptySiteModel();
+    applySiteEvents(m, [session, visit(1, `${S}/`), visit(2, `${S}/pricing`), visit(3, `${S}/about`), visit(4, `${S}/pricing`)], { hersAt: hers });
+    expect(m.nodes.filter((n) => n.kind === 'page').map((n) => `${n.label}:${n.hers}`)).toEqual(['/:false', '/pricing:true', '/about:false']);
+  });
+
+  test('her pages carry the mark into the cosmos; their requests do not; without her, no page is hers', () => {
+    const m = emptySiteModel();
+    applySiteEvents(m, [session, visit(1, `${S}/`), visit(2, `${S}/pricing`), req(2, `${S}/api/plans`, 'fetch')], { hersAt: hers });
+    const { data } = toNetwork(m, { external: true });
+    expect(data.meta.map((n) => `${n.id}:${!!n.hers}`)).toEqual(['/:false', '/pricing:true', 'GET /api/plans:false']);
+    expect(build([session, visit(1, `${S}/`), visit(2, `${S}/pricing`)]).nodes.some((n) => n.hers)).toBe(false);
+  });
+
+  test('a page becoming hers is a change to draw', () => {
+    const m = emptySiteModel();
+    applySiteEvents(m, [session, visit(1, `${S}/`), visit(3, `${S}/pricing`)]);
+    expect(applySiteEvents(m, [{ type: 'visit', id: 9, t: 2000, url: `${S}/pricing`, kind: 'document', committed: true }], { hersAt: hers })).toBe(true);
+    expect(m.nodes[1].hers).toBe(true);
+  });
+});

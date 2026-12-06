@@ -5,6 +5,7 @@ import { browserStorage, loadSettings, startsMuted, type Settings } from './sett
 import type { PageLoad } from './page-load';
 import type { Traffic } from './interceptor';
 import type { AgentTurn } from './agent-chat';
+import type { Span } from './agent-acting';
 
 export type { ViewId } from './views';
 
@@ -112,6 +113,8 @@ export interface UIState {
   agentLink: { connected: boolean | null; setup?: string };
   /** The conversation with her, oldest first. */
   agentTurns: AgentTurn[];
+  /** When she was in the owned browser (src/agent-acting.ts): the pages she reached are hers in the cosmos. */
+  agentSpans: Span[];
 }
 
 export interface AgentFinding {
@@ -180,7 +183,8 @@ let state: UIState = {
   agent: { on: false, at: null, trail: [], note: '', findings: [] },
   agentPanelOpen: false,
   agentLink: { connected: null },
-  agentTurns: []
+  agentTurns: [],
+  agentSpans: []
 };
 
 const listeners = new Set<() => void>();
