@@ -5,6 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { agentPaths, agentRootFor, agentState, browserEndpoint, ensureKey, freeLoopbackPort, gatewayCommand, gatewayEnv, startAgent, HERMES_DEFAULT_PORT } from '../server/agent';
 import { SOUL_MARKER } from '../server/agent-soul';
+import { reconnectFile } from '../server/agent-connection';
 import { CONSOLE_HEADER, handleAgent, resolveLink, SETUP_HINT } from '../server/agent-route';
 import { removeTree } from './remove-tree';
 
@@ -192,6 +193,24 @@ exec "${process.execPath}" -e 'const fs=require("fs");fs.writeFileSync(process.e
       expect(JSON.parse(await Bun.file(p.runtime).text())).toMatchObject({ url: her!.url });
       her!.session('/s/shop.sqlite');
       expect(JSON.parse(await Bun.file(p.runtime).text())).toMatchObject({ url: her!.url, database: '/s/shop.sqlite' });
+      // A connection saved from the configuration view: the launcher reconnects her, same port and key.
+      const before = JSON.parse(await Bun.file(p.runtime).text()).pid as number;
+      await writeFile(reconnectFile(p), '1');
+      let after = before;
+      for (let i = 0; i < 100 && (after === before || existsSync(reconnectFile(p))); i++) {
+        await Bun.sleep(100);
+        after = JSON.parse(await Bun.file(p.runtime).text()).pid as number;
+      }
+      expect(after).not.toBe(before);
+      expect(existsSync(reconnectFile(p))).toBe(false);
+      expect(JSON.parse(await Bun.file(p.runtime).text())).toMatchObject({ url: her!.url, database: '/s/shop.sqlite' });
+      let up = false;
+      for (let i = 0; i < 50 && !up; i++) {
+        up = await fetch(`${her!.url}/health`).then((r) => r.ok).catch(() => false);
+        if (!up) await Bun.sleep(100);
+      }
+      expect(up).toBe(true);
+      expect(JSON.parse(await Bun.file(join(p.home, 'gateway-env.json')).text()).KEY).toBe(her!.key);
     } finally {
       await her!.stop();
     }
@@ -282,5 +301,39 @@ describe('the console’s route to her: the key stays on the Bun side', () => {
     await writeFile(p.runtime, JSON.stringify({ url: 'http://127.0.0.1:2', pid: 1 }));
     await writeFile(p.env, `X=1\nAPI_SERVER_KEY=${KEY}\n`);
     expect(resolveLink({}, p)).toEqual({ url: 'http://127.0.0.1:2', key: KEY });
+  });
+
+  test('her connection: the console reads it without the key, and saves a valid one through the route; only the console may', async () => {
+    const p = agentPaths(join(tmp, 'connected'));
+    await mkdir(p.home, { recursive: true });
+    await writeFile(join(p.home, 'config.yaml'), 'model:\n  default: "claude-opus-5-5"\n  provider: "anthropic"\n');
+    await writeFile(p.env, 'ANTHROPIC_API_KEY=sk-ant-hidden\n');
+    const applied: unknown[] = [];
+    const apply = async (_p: unknown, c: unknown) => (applied.push(c), { ok: true });
+    const o = { link: link(), state: 'installed' as const, paths: p, applyConnection: apply };
+    const got = (await handleAgent(consoleReq('/agent/connection'), o))!;
+    const report = (await got.json()) as { installed: boolean; providers: { id: string }[]; connection: unknown };
+    expect(report.installed).toBe(true);
+    expect(report.connection).toEqual({ provider: 'anthropic', model: 'claude-opus-5-5', baseUrl: '', keySaved: true });
+    expect(report.providers.map((x) => x.id)).toContain('custom');
+    expect(JSON.stringify(report)).not.toContain('hidden');
+    // A valid connection is saved; the key goes in and never comes back.
+    const body = JSON.stringify({ provider: 'openrouter', model: 'anthropic/claude-opus-5-5', baseUrl: '', apiKey: 'or-secret-1' });
+    const saved = (await handleAgent(consoleReq('/agent/connection', { method: 'POST', body }), o))!;
+    expect(saved.status).toBe(200);
+    expect(applied).toEqual([{ provider: 'openrouter', model: 'anthropic/claude-opus-5-5', baseUrl: '', apiKey: 'or-secret-1' }]);
+    expect(await saved.text()).not.toContain('or-secret-1');
+    // An invalid one is refused with the reason, and nothing is saved.
+    const bad = (await handleAgent(consoleReq('/agent/connection', { method: 'POST', body: JSON.stringify({ provider: 'custom', model: 'qwen3', baseUrl: '' }) }), o))!;
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as { error: string }).error).toContain('endpoint');
+    expect(applied).toHaveLength(1);
+    // Not from a page that is not the console.
+    const site = consoleReq('/agent/connection', { method: 'POST', body, headers: { origin: 'https://shop.example' } });
+    expect((await handleAgent(site, o))!.status).toBe(403);
+    expect(applied).toHaveLength(1);
+    // Without her installed, the console learns that, and how to set her up.
+    const none = (await handleAgent(consoleReq('/agent/connection'), { link: null, state: 'not-installed', paths: agentPaths(join(tmp, 'nobody-here')) }))!;
+    expect(await none.json()).toMatchObject({ installed: false, connection: null, setup: SETUP_HINT });
   });
 });

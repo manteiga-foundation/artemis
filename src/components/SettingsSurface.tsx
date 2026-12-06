@@ -5,6 +5,7 @@ import { CATEGORIES, searchSettings } from '../settings';
 import { SETTINGS_SEARCH_ID, applySettings, closeSettings, pendingChanges, setOption } from '../settings-session';
 import { useIlluminator } from '../hooks';
 import { useSfx } from '../sfx';
+import { AgentConnectionFields } from './AgentConnectionFields';
 
 /**
  * The configuration view, as drawn in the user's sketch: Settings with a search field and the
@@ -114,6 +115,13 @@ export function SettingsSurface() {
                 {!category.live && <span className="settings-tag">Interface only for now</span>}
               </header>
               <p className="settings-desc">{category.description}</p>
+              {category.id === 'llm' && <AgentConnectionFields />}
+              {category.id === 'llm' && (
+                <div className="settings-subhead">
+                  <h4>Models per role</h4>
+                  <span className="settings-tag">Interface only for now</span>
+                </div>
+              )}
               <ul className="settings-options">
                 {shown.options.map((o) => (
                   <li key={o.id}>

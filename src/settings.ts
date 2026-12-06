@@ -53,8 +53,8 @@ export const CATEGORIES: readonly SettingCategory[] = [
   {
     id: 'llm',
     label: 'LLM connections',
-    description: 'Models Artemis may call, one per role. None is called yet.',
-    live: false,
+    description: "Artemis's own model: provider, model, endpoint and API key, kept in her home. Below, models per role, not called yet.",
+    live: true,
     options: [
       { id: 'llm.categorization', label: 'Categorization: a small model labels each page', hint: 'local, for example LM Studio at localhost:1234', default: false },
       { id: 'llm.intelligence', label: 'Intelligence: explains pages, actions and flows', default: false },

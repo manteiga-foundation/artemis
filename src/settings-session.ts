@@ -4,6 +4,7 @@
 // both call these, so a hotkey and a click do the same thing.
 
 import { getState, setState, type UIState } from './store';
+import { applyAgentConnection, discardConnection, loadAgentConnection, pendingConnection } from './agent-connection';
 import { CATEGORIES, DEFAULT_SETTINGS, browserStorage, changesBetween, saveSettings, searchSettings, startsMuted, type SettingsStorage } from './settings';
 
 const say = (status: string, statusTone: UIState['statusTone'] = 'info') => setState((s) => ({ status, statusTone, statusId: s.statusId + 1 }));
@@ -17,14 +18,17 @@ export function openSettings(): void {
   // is out of sight, so its held requests keep waiting in the store).
   if (s.interceptorOpen) setState({ interceptorOpen: false });
   setState({ settingsOpen: true, settingsDraft: { ...s.settings }, settingsQuery: '' });
+  // Her connection lives in her home: read it each time the view opens.
+  void loadAgentConnection();
   say('Settings open. Tick what you want, then Apply (A).');
 }
 
 export function closeSettings(): void {
   const s = getState();
   if (!s.settingsOpen) return;
-  const pending = changesBetween(s.settings, draftOf(s));
+  const pending = changesBetween(s.settings, draftOf(s)) + pendingConnection(s);
   setState({ settingsOpen: false, settingsDraft: null, settingsQuery: '' });
+  discardConnection();
   say(pending ? `Settings closed: ${plural(pending)} not applied, discarded.` : 'Settings closed.', pending ? 'warn' : 'info');
 }
 
@@ -35,16 +39,20 @@ export function setOption(id: string, on: boolean): void {
 }
 
 /** Changes in the draft not applied yet. */
-export const pendingChanges = (s: UIState): number => (s.settingsDraft ? changesBetween(s.settings, s.settingsDraft) : 0);
+export const pendingChanges = (s: UIState): number => (s.settingsDraft ? changesBetween(s.settings, s.settingsDraft) : 0) + pendingConnection(s);
 
 export function applySettings(storage: SettingsStorage | null = browserStorage()): boolean {
   const s = getState();
   const next = draftOf(s);
-  const n = changesBetween(s.settings, next);
+  const connection = pendingConnection(s);
+  const n = changesBetween(s.settings, next) + connection;
   if (!n) {
     say('Nothing to apply: no change.');
     return false;
   }
+  // Her connection goes to her home through the console's server; it says how that went.
+  if (connection) void applyAgentConnection();
+  if (n === connection) return true;
   saveSettings(next, storage);
   const patch: Partial<UIState> = { settings: { ...next }, settingsDraft: { ...next } };
   // Live in this slice: the sound default also applies now.
@@ -73,6 +81,7 @@ export function discardChanges(): void {
   const s = getState();
   const n = pendingChanges(s);
   setState({ settingsDraft: { ...s.settings } });
+  discardConnection();
   say(n ? `${plural(n)} discarded.` : 'Nothing to discard.');
 }
 

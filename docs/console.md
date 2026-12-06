@@ -428,6 +428,17 @@ either. Her cosmos walk above is still emulated; her conversation and her browsi
 - Her memory: the session database, read-only with her own tools (Python's sqlite3, `mode=ro`), its
   path in her runtime file. The MCP server that stood in between (`server/agent-mcp.ts`) is gone;
   the launcher removes its registration from an earlier install with her own CLI.
+- Her connection (configuration view, LLM connections; `server/agent-connection.ts`,
+  `src/agent-connection.ts`, `AgentConnectionFields.tsx`): provider (Anthropic, OpenRouter, Nous
+  Portal, Google Gemini, LM Studio, any OpenAI-compatible endpoint), model, endpoint (when the
+  provider takes one) and API key, drafted like every setting and saved on Apply through
+  `/agent/connection`. Provider, model and endpoint go into her config.yaml through her own CLI
+  (with her environment: nothing of another Hermes); the key goes into her .env (0600) and never
+  comes back, the field only says whether one is saved. A custom endpoint's key is saved as
+  OPENAI_API_KEY beside OPENAI_BASE_URL (Hermes sends that key only to that host). Applying leaves
+  `artemis-reconnect` in her home; the launcher sees it within a second and restarts her gateway on
+  the same port with the same key, so the new key is read. Without her installed, the block says
+  how to set her up.
 - Runtime (`server/agent.ts`, `scripts/artemis.ts`): the launcher starts her gateway (`gateway run
   --external-supervisor`) with HERMES_HOME her home, the API server on a free loopback port (never
   8642), a key of hers made once into her `.env` (0600), and her gateway locks in her home

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { chromium, type Browser, type Page } from 'playwright';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consoleServerCommand } from '../server/cli';
@@ -340,5 +340,72 @@ test('reset at the top of her panel starts the conversation over: it stops an an
     expect(errors).toEqual([]);
   } finally {
     await page.context().close();
+  }
+}, 40000);
+
+test('her connection is set in the configuration view: what is saved shows without its key, a new one is saved into her home on Apply, and typing in it is not a hotkey', async () => {
+  up = true;
+  // Her home, as installed: a stand-in of her CLI that records each call and sets the value in her
+  // config.yaml the way Hermes does; a key saved for Anthropic.
+  const home = join(root, 'agent-home');
+  const bin = join(root, 'agent', '.hermes', 'bin');
+  await mkdir(home, { recursive: true });
+  await mkdir(bin, { recursive: true });
+  await writeFile(join(home, 'config.yaml'), 'model:\n  default: "claude-opus-5-5"\n  provider: "anthropic"\n');
+  await writeFile(join(home, '.env'), 'ANTHROPIC_API_KEY=sk-ant-hidden-1\n');
+  const setter = `const fs=require("fs");const f=process.env.HERMES_HOME+"/config.yaml";const [k,v]=process.argv.slice(1);const key=k.split(".")[1];let s=fs.readFileSync(f,"utf8");const re=new RegExp("^  "+key+":.*$","m");s=re.test(s)?s.replace(re,"  "+key+": "+JSON.stringify(v)):s.replace(/^model:\\n/m,"model:\\n  "+key+": "+JSON.stringify(v)+"\\n");fs.writeFileSync(f,s)`;
+  await writeFile(join(bin, 'hermes'), `#!/bin/sh\nprintf '%s\\n' "$*" >> "$HERMES_HOME/config-calls"\nif [ "$1" = config ] && [ "$2" = set ]; then exec "${process.execPath}" -e '${setter}' "$3" "$4"; fi\n`, { mode: 0o755 });
+  const { page, errors } = await engaged();
+  try {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press(',');
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    await settings.waitFor({ state: 'visible' });
+    await settings.getByRole('button', { name: 'LLM connections' }).click();
+    const provider = settings.getByRole('combobox', { name: 'Provider' });
+    const model = settings.getByRole('textbox', { name: 'Model' });
+    const endpoint = settings.getByRole('textbox', { name: 'Endpoint' });
+    const key = settings.getByLabel('API key');
+    await page.waitForFunction(() => (document.querySelector('#conn-provider') as HTMLSelectElement | null)?.value === 'anthropic');
+    expect(await model.inputValue()).toBe('claude-opus-5-5');
+    expect(await endpoint.isDisabled()).toBe(true);
+    expect(await key.inputValue()).toBe('');
+    expect(await key.getAttribute('placeholder')).toContain('Saved');
+    expect(await page.content()).not.toContain('sk-ant-hidden-1');
+    // A local OpenAI-compatible server: typing (V, A, S among the letters) moves nothing.
+    await provider.selectOption('custom');
+    expect(await endpoint.isDisabled()).toBe(false);
+    await model.fill('');
+    await model.pressSequentially('vasq');
+    expect(await page.evaluate<boolean>('window.__artemis().settingsOpen')).toBe(true);
+    expect(await page.evaluate<string>('window.__artemis().view')).toBe('browser');
+    await model.fill('qwen3');
+    await endpoint.fill('http://127.0.0.1:11434/v1');
+    await key.fill('sk-local-2');
+    await settings.locator('.settings-pending.is-pending').waitFor({ state: 'visible' });
+    expect(await settings.locator('.settings-pending').textContent()).toBe('4 changes not applied');
+    await settings.getByRole('button', { name: 'Apply' }).click();
+    await settings.locator('.settings-pending', { hasText: 'No changes' }).waitFor({ state: 'visible', timeout: 10000 });
+    // Her CLI set the three values in her home; the key went to her .env, paired with its address.
+    expect((await Bun.file(join(home, 'config-calls')).text()).trim().split('\n')).toEqual([
+      'config set model.provider custom',
+      'config set model.default qwen3',
+      'config set model.base_url http://127.0.0.1:11434/v1'
+    ]);
+    const env = await Bun.file(join(home, '.env')).text();
+    expect(env).toContain('OPENAI_API_KEY=sk-local-2');
+    expect(env).toContain('OPENAI_BASE_URL=http://127.0.0.1:11434/v1');
+    expect(env).toContain('ANTHROPIC_API_KEY=sk-ant-hidden-1');
+    // Read back from her home; the key field emptied and says one is saved; no key in the page.
+    expect(await model.inputValue()).toBe('qwen3');
+    expect(await key.inputValue()).toBe('');
+    expect(await key.getAttribute('placeholder')).toContain('Saved');
+    expect(await page.content()).not.toContain('sk-local-2');
+    expect(await page.evaluate<string>('window.__artemis().status')).toContain('qwen3');
+    expect(errors).toEqual([]);
+  } finally {
+    await page.context().close();
+    await removeTree(join(root, 'agent'));
+    await removeTree(home);
   }
 }, 40000);

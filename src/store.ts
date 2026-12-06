@@ -6,6 +6,7 @@ import type { PageLoad } from './page-load';
 import type { Traffic } from './interceptor';
 import type { AgentTurn } from './agent-chat';
 import type { Span } from './agent-acting';
+import type { AgentConnectionState, ConnectionDraft } from './agent-connection';
 
 export type { ViewId } from './views';
 
@@ -115,6 +116,9 @@ export interface UIState {
   agentTurns: AgentTurn[];
   /** When she was in the owned browser (src/agent-acting.ts): the pages she reached are hers in the cosmos. */
   agentSpans: Span[];
+  /** Her connection to a model as saved in her home (null until the configuration view reads it), and its draft. */
+  agentConnection: AgentConnectionState | null;
+  agentConnectionDraft: ConnectionDraft | null;
 }
 
 export interface AgentFinding {
@@ -184,7 +188,9 @@ let state: UIState = {
   agentPanelOpen: false,
   agentLink: { connected: null },
   agentTurns: [],
-  agentSpans: []
+  agentSpans: [],
+  agentConnection: null,
+  agentConnectionDraft: null
 };
 
 const listeners = new Set<() => void>();

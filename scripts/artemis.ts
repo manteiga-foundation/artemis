@@ -92,7 +92,7 @@ for (const db of shell.recovered) say('recovered', `Videos of an interrupted ses
 // (not installed, or ARTEMIS_AGENT=no) Artemis runs as before and P says she is not connected.
 const agentRoot = agentRootFor(process.env);
 const agent = agentRoot
-  ? await startAgent({ artemisHome: agentRoot, cdp: browserEndpoint(profile) }).catch((e: Error) => {
+  ? await startAgent({ artemisHome: agentRoot, cdp: browserEndpoint(profile), onReconnect: () => say('agent', "Artemis's agent reconnected with the connection set in the console") }).catch((e: Error) => {
       say('warn', `Artemis's agent did not start: ${e.message}`);
       return null;
     })

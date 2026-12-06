@@ -4,6 +4,7 @@
 // preflight this route never answers) and, when it says where it comes from, the console's origin.
 import { existsSync, readFileSync } from 'node:fs';
 import { AGENT_MODEL, type AgentPaths, type AgentState } from './agent';
+import { PROVIDERS, applyConnection, connectionReport, validateConnection, type ConnectionInput } from './agent-connection';
 
 export const CONSOLE_HEADER = 'x-artemis-console';
 export const SETUP_HINT = 'Install her with Artemis: curl -fsSL https://artemis.n30.ai/install.sh | sh (her home is ~/.artemis/agent-home), then start Artemis with the artemis command.';
@@ -41,10 +42,34 @@ const fromConsole = (req: Request): boolean => {
 };
 
 /** Answers /agent/* requests; null for anything else. */
-export async function handleAgent(req: Request, o: { link: AgentLink | null; state: AgentState }, fetchImpl: typeof fetch = fetch): Promise<Response | null> {
+export async function handleAgent(
+  req: Request,
+  o: { link: AgentLink | null; state: AgentState; paths?: AgentPaths; applyConnection?: (p: AgentPaths, c: ConnectionInput) => Promise<{ ok: boolean; error?: string }> },
+  fetchImpl: typeof fetch = fetch
+): Promise<Response | null> {
   const path = new URL(req.url).pathname;
   if (!path.startsWith('/agent/')) return null;
   if (!fromConsole(req)) return json({ error: 'only the console talks to her' }, 403);
+
+  // Her connection to a model (server/agent-connection.ts): read without its key, saved from the
+  // configuration view.
+  if (path === '/agent/connection' && o.paths) {
+    if (o.state !== 'installed') return json({ installed: false, providers: PROVIDERS, connection: null, setup: SETUP_HINT });
+    if (req.method === 'GET') return json({ installed: true, ...connectionReport(o.paths) });
+    if (req.method === 'POST') {
+      let input: Partial<ConnectionInput>;
+      try {
+        input = (await req.json()) as Partial<ConnectionInput>;
+      } catch {
+        return json({ error: 'a connection is {"provider", "model", "baseUrl", "apiKey"}' }, 400);
+      }
+      const valid = validateConnection(input);
+      if (!valid.ok || !valid.value) return json({ error: valid.error }, 400);
+      const done = await (o.applyConnection ?? applyConnection)(o.paths, valid.value);
+      if (!done.ok) return json({ error: done.error }, 500);
+      return json({ ok: true, connection: connectionReport(o.paths).connection, reconnecting: existsSync(o.paths.runtime) });
+    }
+  }
 
   if (path === '/agent/status' && req.method === 'GET') {
     if (!o.link) return json({ connected: false, state: o.state, setup: SETUP_HINT });

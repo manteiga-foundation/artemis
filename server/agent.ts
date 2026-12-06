@@ -152,6 +152,9 @@ export async function freeLoopbackPort(offer: () => number = () => 0): Promise<n
   throw new Error('no free loopback port for her gateway');
 }
 
+/** Left by the console's route when her connection changed: reconnect her (startAgent watches for it). */
+export const reconnectFile = (p: AgentPaths): string => join(p.home, 'artemis-reconnect');
+
 /** An earlier Artemis registered tools of hers as the `artemis` MCP server in her config. */
 const OLD_REGISTRATION = /^mcp_servers:[ \t]*\r?\n(?:[ \t]+.*\r?\n|\r?\n)*?[ \t]+artemis:/m;
 
@@ -174,7 +177,7 @@ export interface RunningAgent {
  * Artemis left in her config, hands her the owned browser (`cdp`) and names her gateway in her
  * runtime file so a console server started earlier finds her.
  */
-export async function startAgent(o: { artemisHome: string; cdp?: string | null; env?: Record<string, string | undefined> }): Promise<RunningAgent | null> {
+export async function startAgent(o: { artemisHome: string; cdp?: string | null; env?: Record<string, string | undefined>; onReconnect?: () => void }): Promise<RunningAgent | null> {
   const p = agentPaths(o.artemisHome);
   if (agentState(p) !== 'installed') return null;
   const base = o.env ?? process.env;
@@ -197,7 +200,8 @@ export async function startAgent(o: { artemisHome: string; cdp?: string | null; 
   const port = await freeLoopbackPort();
   const url = `http://127.0.0.1:${port}`;
   const log = Bun.file(p.log);
-  const proc = Bun.spawn(gatewayCommand(p), { env: herEnv(port), stdout: log, stderr: log, stdin: 'ignore' });
+  const spawn = () => Bun.spawn(gatewayCommand(p), { env: herEnv(port), stdout: log, stderr: log, stdin: 'ignore' });
+  let proc = spawn();
   const state = { url, pid: proc.pid, database: '' };
   const writeRuntime = () => writeFileSync(p.runtime, JSON.stringify(state));
   writeRuntime();
@@ -209,7 +213,32 @@ export async function startAgent(o: { artemisHome: string; cdp?: string | null; 
     }
     return false;
   })();
+  const end = async (gateway: typeof proc) => {
+    if (gateway.exitCode !== null) return;
+    gateway.kill('SIGTERM');
+    const done = await Promise.race([gateway.exited.then(() => true), Bun.sleep(8000).then(() => false)]);
+    if (!done) gateway.kill('SIGKILL');
+  };
+  // A connection saved from the configuration view (server/agent-connection.ts) asks for her to be
+  // reconnected: her gateway restarts with what her home now says, on the same port with the same key.
+  let restarting = false;
+  const watch = setInterval(() => {
+    if (restarting || !existsSync(reconnectFile(p))) return;
+    restarting = true;
+    rmSync(reconnectFile(p), { force: true });
+    void end(proc)
+      .then(() => {
+        proc = spawn();
+        state.pid = proc.pid;
+        writeRuntime();
+        o.onReconnect?.();
+      })
+      .finally(() => {
+        restarting = false;
+      });
+  }, 1000);
   const forget = () => {
+    clearInterval(watch);
     try {
       const now = JSON.parse(readFileSync(p.runtime, 'utf8')) as { pid?: number };
       if (now.pid === proc.pid) rmSync(p.runtime, { force: true });
@@ -228,10 +257,7 @@ export async function startAgent(o: { artemisHome: string; cdp?: string | null; 
     },
     async stop() {
       forget();
-      if (proc.exitCode !== null) return;
-      proc.kill('SIGTERM');
-      const done = await Promise.race([proc.exited.then(() => true), Bun.sleep(8000).then(() => false)]);
-      if (!done) proc.kill('SIGKILL');
+      await end(proc);
     },
     kill() {
       forget();

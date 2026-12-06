@@ -23,7 +23,7 @@ describe('settings', () => {
   test("the sketch's categories, in order, each with options; only Sound works for real yet, and the rest says so", () => {
     expect(CATEGORIES.map((c) => c.label)).toEqual(['Scope', 'Export', 'LLM connections', 'Sound', 'Autopilot', 'Copilot', 'Defaults']);
     for (const c of CATEGORIES) expect(c.options.length).toBeGreaterThan(0);
-    expect(CATEGORIES.filter((c) => c.live).map((c) => c.id)).toEqual(['sound']);
+    expect(CATEGORIES.filter((c) => c.live).map((c) => c.id)).toEqual(['llm', 'sound']);
     // Several LLM connections, one per role.
     expect(CATEGORIES.find((c) => c.id === 'llm')!.options.map((o) => o.label.split(':')[0])).toEqual(['Categorization', 'Intelligence', 'Security']);
   });

@@ -112,7 +112,7 @@ function Hotkeys() {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       // Text fields keep their keys; a checkbox or a button does not (hotkeys still work there).
       const t = e.target as HTMLElement | null;
-      const textEntry = t && ((t.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'range'].includes((t as HTMLInputElement).type)) || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      const textEntry = t && ((t.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'range'].includes((t as HTMLInputElement).type)) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
       if (textEntry) return;
       if (dispatch(e.key)) e.preventDefault();
     };

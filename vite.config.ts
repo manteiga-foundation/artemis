@@ -20,7 +20,7 @@ const agentRoute = (): Plugin => ({
         const method = req.method ?? 'GET';
         const body = method === 'GET' || method === 'HEAD' ? undefined : (Readable.toWeb(req) as ReadableStream);
         const request = new Request(`http://${req.headers.host ?? '127.0.0.1'}${req.url}`, { method, headers, body, duplex: 'half' } as RequestInit);
-        const answer = await handleAgent(request, { link: resolveLink(process.env, paths), state: agentState(paths) });
+        const answer = await handleAgent(request, { link: resolveLink(process.env, paths), state: agentState(paths), paths });
         if (!answer) return next();
         res.statusCode = answer.status;
         answer.headers.forEach((v, k) => res.setHeader(k, v));

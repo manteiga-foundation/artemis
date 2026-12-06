@@ -1467,6 +1467,119 @@ html[data-shell] .browser-slot {
   list-style: none;
 }
 
+/* Her connection (AgentConnectionFields.tsx): labelled fields in the readout idiom, in the
+   settings' own field style; her name in her colour. */
+.conn {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--player) 35%, transparent);
+  background: color-mix(in srgb, var(--player) 5%, transparent);
+}
+
+.conn-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.conn-head h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--player);
+}
+
+.conn-where {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--frost) 65%, transparent);
+}
+
+.conn-grid {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px 12px;
+}
+
+.conn-grid label {
+  font: 600 10px var(--font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--sky);
+}
+
+.conn-grid input,
+.conn-grid select {
+  height: 30px;
+  min-width: 0;
+  padding: 0 10px;
+  font: 12.5px var(--mono);
+  color: var(--white);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--azure) 45%, transparent);
+  outline: none;
+}
+
+.conn-grid select {
+  font-family: var(--font);
+  font-size: 13px;
+}
+
+.conn-grid input::placeholder {
+  font-family: var(--font);
+  color: color-mix(in srgb, var(--sky) 60%, transparent);
+}
+
+.conn-grid input.is-saved::placeholder {
+  color: var(--player);
+}
+
+.conn-grid input:focus,
+.conn-grid select:focus {
+  border-color: var(--azure);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--azure) 35%, transparent);
+}
+
+.conn-grid input:disabled {
+  opacity: 0.45;
+}
+
+.conn-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--frost) 70%, transparent);
+}
+
+.conn-note.is-error {
+  color: var(--alert);
+}
+
+.conn-setup {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.settings-subhead {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 6px;
+}
+
+.settings-subhead h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--white);
+}
+
 .settings-options li + li {
   margin-top: 4px;
 }
