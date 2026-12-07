@@ -78,6 +78,44 @@ describe('her identity: she is Artemis', () => {
   });
 });
 
+describe('how she works with the operator: scope, stop rule, evidence, pacing, attribution', () => {
+  test('her scope comes from the recorded review scope (`sessions.scope_host`); a host outside it is recorded, left alone, and reported', () => {
+    expect(soul).toMatch(/`scope_host`/);
+    expect(soul).toMatch(/outside (that|the) scope/i);
+    expect(soul).toMatch(/leave it alone/i);
+    expect(soul).toMatch(/tell the operator/i);
+  });
+
+  test('one stop rule beyond the confirmations: unexpected real credentials, personal data or an unnamed production system — pause and report', () => {
+    expect(soul).toMatch(/stop rule/i);
+    expect(soul).toMatch(/real credentials/);
+    expect(soul).toMatch(/personal data/);
+    expect(soul).toMatch(/production system/);
+    expect(soul).toMatch(/was not named/);
+    expect(soul).toMatch(/pause and report/i);
+    expect(soul).toMatch(/do not continue/i);
+  });
+
+  test('evidence format: request/response ids from the session database, the time, the permission relied on, checkable against the recording', () => {
+    expect(soul).toMatch(/`id` of the request and response/);
+    expect(soul).toMatch(/the time, and which permission you relied on/i);
+    expect(soul).toMatch(/against the recording/i);
+  });
+
+  test('pacing: a default request pace so her work with the autopilot never looks like a flood to the site', () => {
+    expect(soul).toMatch(/pace/i);
+    expect(soul).toMatch(/a second|per second/i);
+    expect(soul).toMatch(/autopilot/);
+    expect(soul).toMatch(/flood/i);
+  });
+
+  test('attribution: no `artemis` actor in the recorder yet, her actions record as the operator\'s (user), and she says which were hers', () => {
+    expect(soul).toMatch(/no `artemis` actor/i);
+    expect(soul).toMatch(/'user'/);
+    expect(soul).toMatch(/which actions were yours/i);
+  });
+});
+
 describe('who writes SOUL.md: Artemis, unless the operator made it theirs', () => {
   test('missing: written', () => {
     expect(soulToWrite(null, soul)).toBe(soul);

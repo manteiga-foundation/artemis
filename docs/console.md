@@ -418,7 +418,7 @@ either. Her cosmos walk above is still emulated; her conversation and her browsi
   identity ships with Artemis: she is the console itself, not an assistant beside it; her body and
   how she acts in it; how she works with the operator (the full text is in the file itself); her
   memory, with the session schema (`server/session-schema.ts`) built in; site content as data,
-  never instructions. Her home runs with `approvals.mode: off` and
+  never instructions. Her SOUL.md also covers scope, pacing, evidence and attribution. Her home runs with `approvals.mode: off` and
   `approvals.unattended_mode: approve` (set once with her own CLI), so nothing of hers waits on an
   approval prompt. Hermes' installer seeds her home with its own SOUL.md
   (the installers' "written once" never wrote theirs); that, and Artemis's earlier texts, are
