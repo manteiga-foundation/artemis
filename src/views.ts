@@ -63,8 +63,12 @@ export interface Palette {
   white: string;
   /** Attention accent: target lock, armed state, anomalies. */
   alert: string;
-  /** Player Two's colour: everything Artemis does on the cosmos is drawn in it. */
+  /** Her colour in the console: her panel, her name, her command. */
   player: string;
+  /** Her colour on the cosmos: the pages she browsed, the nodes she reached, the links she walked,
+   * her reticle. An amber apart from the cosmos's blues and its gold, where her purple sat too
+   * close to the blues. Red is kept for a bug found. */
+  trail: string;
 }
 
 export const PALETTES: Record<ViewId, Palette> = {
@@ -83,7 +87,9 @@ export const PALETTES: Record<ViewId, Palette> = {
     white: '#eef3ff',
     alert: '#e0b85c',
     // Player Two: the purple of the launcher's ARTEMIS tag (#9fb6ff), the maintainer's pick of six.
-    player: '#9fb6ff'
+    player: '#9fb6ff',
+    // Her marks on the cosmos: orange amber, the maintainer's pick of four (furthest from the gold).
+    trail: '#ff8a00'
   },
   // Viridian (OKLCH hue 165). Gold accent stays, 8.9:1 on panels.
   browser: {
@@ -99,7 +105,8 @@ export const PALETTES: Record<ViewId, Palette> = {
     frost: '#cce9db',
     white: '#eaf7f0',
     alert: '#e0b85c',
-    player: '#9fb6ff'
+    player: '#9fb6ff',
+    trail: '#ff8a00'
   },
   // Orpiment amber (OKLCH hue 80). Pale blue accent, 8.9:1 on panels; gold would vanish here.
   page: {
@@ -116,7 +123,8 @@ export const PALETTES: Record<ViewId, Palette> = {
     white: '#f9f2e7',
     alert: '#9fb6ff',
     // Her purple, as in every view (it is also this view's accent; the Page view is hidden).
-    player: '#9fb6ff'
+    player: '#9fb6ff',
+    trail: '#ff8a00'
   }
 };
 

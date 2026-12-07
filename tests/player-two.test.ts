@@ -47,6 +47,28 @@ describe('purple is hers', () => {
     expect(PALETTES.cosmos.player).not.toBe(PALETTES.cosmos.alert);
   });
 
+  test('on the cosmos her marks are amber: a trail colour of her own, apart from her purple, the blues and the gold (red is kept for a bug found)', () => {
+    const hue = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+      if (!d) return -1;
+      const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return (h * 60 + 360) % 360;
+    };
+    for (const v of VIEWS) {
+      const P = PALETTES[v.id];
+      expect(P.trail).toMatch(/^#[0-9a-f]{6}$/);
+      expect(paletteCss(v.id)).toContain(`--trail: ${P.trail};`);
+      const h = hue(P.trail);
+      expect(h).toBeGreaterThanOrEqual(25);
+      expect(h).toBeLessThanOrEqual(45);
+      expect(P.trail).not.toBe(P.player);
+      // Apart from the gold of anomalies and outside hosts, by eye and by number.
+      const [t, g] = [rgba(P.trail), rgba(PALETTES.cosmos.alert)];
+      expect(Math.hypot(t[0] - g[0], t[1] - g[1], t[2] - g[2])).toBeGreaterThan(0.2);
+    }
+  });
+
   test('the node she is reading is drawn full in her colour, her trail keeps a tint of it, the cosmos stays blue', () => {
     const { main } = attach();
     const d = controller.data;
@@ -56,7 +78,7 @@ describe('purple is hers', () => {
     controller.agentVisit(d.core);
     controller.agentVisit(d.sectors[0]);
     controller.agentVisit(d.sectors[1]);
-    const red = rgba(PALETTES.cosmos.player);
+    const red = rgba(PALETTES.cosmos.trail);
     expect(near(colorAt(main.colors, d.sectors[1]), red)).toBe(true);
     // The trail: tinted toward her colour, not full, not what it was.
     const trailColor = colorAt(main.colors, d.sectors[0]);
@@ -75,7 +97,7 @@ describe('purple is hers', () => {
     const d = controller.data;
     controller.agentVisit(d.core);
     controller.agentVisit(d.sectors[0]);
-    const red = rgba(PALETTES.cosmos.player);
+    const red = rgba(PALETTES.cosmos.trail);
     const l = linkBetween(d.links, d.core, d.sectors[0]);
     expect(l).toBeGreaterThanOrEqual(0);
     const c = colorAt(main.linkColors, l);
@@ -164,13 +186,17 @@ describe('the pages she browsed wear her colour in the recorded cosmos', () => {
     const d = controller.data;
     const at = (label: string) => d.meta.findIndex((m) => m.id === label);
     const P = PALETTES[getState().stageView];
-    const player = rgba(P.player);
-    const dist = (c: number[]) => Math.hypot(c[0] - player[0], c[1] - player[1], c[2] - player[2]);
+    const trail = rgba(P.trail);
+    const dist = (c: number[]) => Math.hypot(c[0] - trail[0], c[1] - trail[1], c[2] - trail[2]);
     expect(d.meta[at('/pricing')].hers).toBe(true);
     // Toward her colour (a section page is lifted toward white, as the cosmos's sections are).
     const mine = dist(colorAt(main.colors, at('/pricing')));
     const theirs = dist(colorAt(main.colors, at('/about')));
-    expect(mine).toBeLessThan(0.1);
+    // Exactly hers: full for a page, lifted 18% toward white for a section (as the cosmos's are).
+    const white = rgba(P.white);
+    const lifted = trail.map((v, k) => (k < 3 ? v + (white[k] - v) * 0.18 : v));
+    const c = colorAt(main.colors, at('/pricing'));
+    expect(near(c, trail) || near(c, lifted)).toBe(true);
     expect(theirs).toBeGreaterThan(mine * 3);
   });
 });

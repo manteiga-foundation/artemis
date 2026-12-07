@@ -40,6 +40,8 @@ const gateway = Bun.serve({
           const send = (s: string) => c.enqueue(enc.encode(s));
           send(`event: hermes.tool.progress\ndata: ${JSON.stringify({ tool: 'execute_code', label: 'pages', toolCallId: 'c1', status: 'running' })}\n\n`);
           await Bun.sleep(250);
+          // A long piece of work, as when she browses for a while.
+          if (asked.at(-1)!.body.messages.at(-1)!.content.includes('slowly')) await Bun.sleep(3000);
           send(`event: hermes.tool.progress\ndata: ${JSON.stringify({ tool: 'execute_code', toolCallId: 'c1', status: 'completed' })}\n\n`);
           // A stream that stops without its end, as when the connection drops mid-answer.
           if (asked.at(-1)!.body.messages.at(-1)!.content.includes('cut')) {
@@ -538,3 +540,31 @@ test('Escape closes her panel and stands her down, from her field as from anywhe
     await page.context().close();
   }
 }, 30000);
+
+test('while she works the window’s border glows in her amber, even with her panel closed; it goes when she is done', async () => {
+  up = true;
+  const { page, errors } = await engaged();
+  try {
+    const glow = () => page.evaluate(() => { const el = document.querySelector('.autopilot-glow')!; return { on: el.classList.contains('is-on'), hers: el.classList.contains('is-player') }; });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('p');
+    const panel = page.getByRole('dialog', { name: 'Artemis' });
+    const field = panel.getByRole('textbox', { name: 'Ask Artemis' });
+    await page.waitForFunction(() => !(document.querySelector('.agent-input textarea') as HTMLTextAreaElement | null)?.disabled);
+    await field.fill('Look through the pages slowly');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !(window as any).__artemis().agentPanelOpen);
+    expect(await page.evaluate<boolean>('window.__artemis().agentTurns.at(-1).pending')).toBe(true);
+    expect(await glow()).toEqual({ on: true, hers: true });
+    const amber = await page.evaluate(() => getComputedStyle(document.querySelector('.autopilot-glow')!).getPropertyValue('--glow').trim());
+    expect(amber).toBe(await page.evaluate(() => getComputedStyle(document.querySelector('.app')!).getPropertyValue('--trail').trim()));
+    // Done: the border goes (she was stood down when the panel closed).
+    await page.waitForFunction(() => !(window as any).__artemis().agentTurns.at(-1).pending, null, { timeout: 15000 });
+    await page.waitForFunction(() => !document.querySelector('.autopilot-glow')!.classList.contains('is-on'));
+    expect(await glow()).toEqual({ on: false, hers: false });
+    expect(errors).toEqual([]);
+  } finally {
+    await page.context().close();
+  }
+}, 40000);

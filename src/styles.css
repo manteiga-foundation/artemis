@@ -2721,7 +2721,7 @@ html:has(.debug) #root {
 }
 
 /* ---------------------------------------------------------------- Player Two */
-/* Artemis reading beside the operator. Everything of hers is --player (her purple); the cosmos stays blue. */
+/* Artemis reading beside the operator. Everything of hers on the cosmos is --trail (her amber); the cosmos stays blue. */
 .p2-layer {
   position: absolute;
   inset: 0;
@@ -2750,8 +2750,8 @@ html:has(.debug) #root {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 1.5px solid var(--player);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--player) 70%, transparent);
+  border: 1.5px solid var(--trail);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--trail) 70%, transparent);
 }
 
 .p2-mark.is-here .p2-ring {
@@ -2762,7 +2762,7 @@ html:has(.debug) #root {
 .p2-mark.is-here .p2-ring::after {
   content: '';
   position: absolute;
-  background: var(--player);
+  background: var(--trail);
 }
 
 .p2-mark.is-here .p2-ring::before {
@@ -2770,7 +2770,7 @@ html:has(.debug) #root {
   top: -6px;
   width: 1px;
   height: 4px;
-  box-shadow: 0 19px 0 var(--player);
+  box-shadow: 0 19px 0 var(--trail);
 }
 
 .p2-mark.is-here .p2-ring::after {
@@ -2778,7 +2778,7 @@ html:has(.debug) #root {
   left: -6px;
   height: 1px;
   width: 4px;
-  box-shadow: 19px 0 0 var(--player);
+  box-shadow: 19px 0 0 var(--trail);
 }
 
 .p2-mark.is-still .p2-ring {
@@ -2791,7 +2791,7 @@ html:has(.debug) #root {
   height: 12px;
   left: -6px;
   top: -6px;
-  background: color-mix(in srgb, var(--player) 35%, transparent);
+  background: color-mix(in srgb, var(--trail) 35%, transparent);
 }
 
 .p2-line {
@@ -2800,7 +2800,7 @@ html:has(.debug) #root {
   top: 6px;
   width: 24px;
   height: 1px;
-  background: linear-gradient(90deg, var(--player), transparent);
+  background: linear-gradient(90deg, var(--trail), transparent);
   transform-origin: 0 0;
   transform: rotate(34deg);
 }
@@ -2815,8 +2815,8 @@ html:has(.debug) #root {
   color: var(--white);
   padding: 2px 7px 3px;
   background: color-mix(in srgb, var(--bg2) 88%, transparent);
-  border-left: 2px solid var(--player);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--player) 45%, transparent);
+  border-left: 2px solid var(--trail);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--trail) 45%, transparent);
   max-width: 460px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2827,7 +2827,7 @@ html:has(.debug) #root {
   margin-right: 7px;
   font-size: 8px;
   letter-spacing: 0.2em;
-  color: var(--player);
+  color: var(--trail);
 }
 
 .p2-mark.is-finding .p2-text {
@@ -2847,12 +2847,12 @@ html:has(.debug) #root {
 }
 
 .autopilot-glow.is-player {
-  --glow: var(--player);
+  --glow: var(--trail);
 }
 
-/* Both players at once: gold and her purple mixed, a colour that is neither. */
+/* Both players at once: gold and her amber mixed, a colour that is neither. */
 .autopilot-glow.is-both {
-  --glow: color-mix(in oklch, var(--alert) 50%, var(--player));
+  --glow: color-mix(in oklch, var(--alert) 50%, var(--trail));
 }
 
 /* The console beside the Scope map can be narrow; its lens tabs follow. */

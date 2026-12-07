@@ -350,13 +350,15 @@ operator, in real time, marking what she finds. Emulated first, as everything he
 built and tested against a deterministic walk, and the real agent (a model with the session
 database as its memory) attaches to them later.
 
-- Purple is hers (`#9fb6ff`, the launcher's ARTEMIS tag, the maintainer's pick of six candidates
-  rendered in context; red until then). Every palette has `player` (`--player` on `.app`): the
-  cosmos stays blue, and everything she does is drawn in it. The node she is reading is full
-  purple; the nodes she has read keep a tint of it that fades with age (her trail, the last 48); the
-  links she walked are purple; a finding holds its node purple. Trade-off accepted with the pick:
-  her purple shares the cosmos blues' hue (226 degrees, sky `#7b98f0` is 225), so over the Cosmos
-  she reads by lightness, not hue. Her AGENT notices in the terminal wear it too.
+- Purple is hers in the console (`#9fb6ff`, the launcher's ARTEMIS tag, the maintainer's pick of
+  six candidates rendered in context): her panel, her name, the P command. Every palette has
+  `player` (`--player` on `.app`); her AGENT notices in the terminal wear it too.
+- Amber is hers on the cosmos (`#ff8a00`, the maintainer's pick of four ambers rendered over the
+  live cosmos; red was set aside for a bug found). Every palette has `trail` (`--trail`): the pages
+  she browsed, the node she is on (full), the trail behind her (a tint that fades, the last 48),
+  the links she walked, her reticle and its note. Her purple shared the cosmos blues' hue (226
+  degrees, sky `#7b98f0` is 225); the amber is apart from the blues and from the gold of anomalies
+  and outside hosts. The edge glow breathes it while she reads.
 - Her replies in the conversation panel read as Hermes heads its own: a rule above and below in her
   colour, her mark (the bow and arrow of A, `GiBowArrow`) and **Artemis** in bold, then her words,
   trimmed and wrapped inside the panel (`AgentSurface.tsx`, tests/agent-panel.test.ts).

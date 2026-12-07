@@ -1078,8 +1078,8 @@ test('labels stay put while the cosmos grows (no flash), and both players togeth
     expect(keptAfter).toEqual(keptBefore);
     expect(await page.evaluate('window.__dips')).toEqual([]);
 
-    // Both players: the edge glow wears neither gold nor red alone.
-    const player = await cssVar(page, '--player');
+    // Both players: the edge glow wears neither gold nor her amber alone.
+    const player = await cssVar(page, '--trail');
     const alert = await cssVar(page, '--alert');
     const glowOf = () => page.evaluate(() => getComputedStyle(document.querySelector('.autopilot-glow')!).getPropertyValue('--glow').trim());
     expect(await glowOf()).toBe(player);

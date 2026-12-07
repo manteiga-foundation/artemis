@@ -134,7 +134,7 @@ class GraphController {
     if (lens === 'anomalies' && this.anomalySet.has(i)) return rgba(P.alert);
     if (m.tier === 'core') return white;
     // Recorded cosmos: the pages Artemis reached wear her colour, in every lens, wherever they are.
-    if (m.hers) return m.tier === 'sector' ? mix(rgba(P.player), white, 0.18) : rgba(P.player);
+    if (m.hers) return m.tier === 'sector' ? mix(rgba(P.trail), white, 0.18) : rgba(P.trail);
     // Recorded cosmos: hosts outside the review scope wear the attention accent, dimmed.
     if (m.external) return mix(rgba(P.alert), bg, m.kind === 'page' ? 0.05 : 0.12);
     if (lens === 'clusters') {
@@ -159,7 +159,7 @@ class GraphController {
     const out = new Float32Array(count * 4);
     // Player Two over everything: her node full in her colour, her trail fading, her findings held.
     const a = getState().agent;
-    const red = rgba(P.player);
+    const red = rgba(P.trail);
     const tint = new Map<number, number>();
     const n = Math.min(a.trail.length, AGENT_TRAIL);
     for (let k = 0; k < n; k++) {
@@ -184,7 +184,7 @@ class GraphController {
     const P = this.palette();
     const out = new Float32Array(linkKinds.length * 4);
     const walked = this.agentLinks;
-    const red = rgba(P.player, 0.9);
+    const red = rgba(P.trail, 0.9);
     for (let l = 0; l < linkKinds.length; l++) {
       const kind = linkKinds[l];
       let c: RGBA;
