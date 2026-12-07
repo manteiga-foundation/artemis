@@ -8,16 +8,9 @@ this explains how we build it.
 
 A product-understanding console for a Product Manager, a Product Auditor and a UX/UI expert: what
 each page of a web application does and why, how pages chain into flows (registration, applying for
-a job, a purchase), and where those flows live in the whole. Her agent also does the operator's
-authorized security testing: the operator is enrolled in Anthropic's Cyber Verification Program
-(defensive scope) and holds gated cyber-model keys (OpenAI, Orca — the cyber tier serves verified
-users only) for offensive work, within each provider's acceptable use policy. Once her gateway is
-running she acts under the operator's standing approval — everything, shell included, no per-step
-asking — confirming only a destructive test she is in doubt about (volumetric load tests always).
-Interfaces come
-first: surfaces, hotkeys, transitions and sounds
-are designed and tested against deterministic stubs, and functionality attaches later without
-reshaping them. In the maintainer's words: emulate the functionality while driving the interface to a
+a job, a purchase), and where those flows live in the whole. Interfaces come first: surfaces,
+hotkeys, transitions and sounds are designed and tested against deterministic stubs, and
+functionality attaches later without reshaping them. In the maintainer's words: emulate the functionality while driving the interface to a
 perfect state, then apply the functionality to the existing elements. So a new element (a
 selection card, an annotation pin) ships with emulated data and a real test of its behaviour; the
 backend later fills shapes that already exist, it never dictates them.
@@ -32,11 +25,10 @@ Stack: Bun, Vite, React 18, `@arwes/react` (alpha), `@cosmos.gl/graph` (WebGL gr
   landing on the current page (selected, zoomed in on), and returns to the Browser.
 - **Lens** - a perspective inside a view: Clusters, Hubs, Routes, Anomalies (`1-4`). With no lens
   picked the graph is read plainly; that neutral state stays `overview` in the store but is not a tab.
-- **Interceptor** - the traffic inspector and proxy (`I`, a slot on the command card), a panel over
-  the current view rather than part of the V cycle: every request and response, http and websocket,
-  whole, with the proxy armed, holding, editing, forwarding and dropping. Its own card takes the six
-  slots under A, S and V while it is open. It is the feature Artemis is measured against Burp Suite
-  on, so its form is part of the feature, not decoration after it.
+- **Interceptor** - the traffic panel (`I`, a slot on the command card), a panel over the current
+  view rather than part of the V cycle: every request and response, http and websocket, whole. Its
+  actions are the panel's own buttons; the command card never changes while it is open. Its form
+  is part of the feature, not decoration after it.
 - **Layer** - an independent toggle (Links on `L`, the Backdrop on `B`, labels, annotations).
 - **Command card** - the 3x3 grid, one card in every view: A Target, S Stop, D Autopilot on the top
   row ("ASD"); V View, F Focus, I Interceptor in the middle; P Artemis, R Regenerate (E Scope when
